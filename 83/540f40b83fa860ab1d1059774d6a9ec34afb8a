@@ -1,0 +1,52 @@
+tests/cli/start-legacy.test.ts
+  s_67f1d39759a59b::t_efc79671792bbf 5,7,76-115
+  s_67f1d39759a59b::t_b4fcd2be51b34f 116
+src/cli.ts
+  s_67f1d39759a59b::t_30ce2c182c799a 8,134-135,140-150
+  s_67f1d39759a59b::t_cd104555746ae0 239-246
+src/cli/legacy.ts
+  s_67f1d39759a59b::t_35309630953812 3-8,33-40
+src/logger.ts
+  s_67f1d39759a59b::t_3acc384072b6cc 6-14,16-19,22-25
+src/server/cors.ts
+  s_67f1d39759a59b::t_30ce2c182c799a 24,26,30-34
+tests/server/cors.test.ts
+  s_67f1d39759a59b::t_b97168cc3466e2 131-152
+tests/logger.test.ts
+  s_67f1d39759a59b::t_f92dbab6446362 1-28
+tests/cli/startup-error.test.ts
+  s_67f1d39759a59b::t_83fb6433b50fa9 1-63
+src/hub/issuer.ts
+  s_67f1d39759a59b::t_35309630953812 9-25
+tests/cli/start-public-url.test.ts
+  s_67f1d39759a59b::t_b97168cc3466e2 122-151
+src/oidc/keys.ts
+  s_67f1d39759a59b::t_5970f7cfd8d285 8,33-35
+tests/shared/paths.test.ts
+  s_67f1d39759a59b::t_4ec62de63f4561 3,11,29-39,59-62
+  s_67f1d39759a59b::t_0fde07f82558f5 63
+src/shared/paths.ts
+  s_67f1d39759a59b::t_a54b585b7c919c 18-21,25-30,33,37
+tests/hub/issuer.test.ts
+  s_67f1d39759a59b::t_efc79671792bbf 8,182-196
+  s_67f1d39759a59b::t_8e4619fb6b2d6e 197
+tests/oidc/keys.test.ts
+  s_67f1d39759a59b::t_fbde191efdeff4 3,246-264
+  s_67f1d39759a59b::t_448292e2c55fb0 265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "83540f40b83fa860ab1d1059774d6a9ec34afb8a",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
