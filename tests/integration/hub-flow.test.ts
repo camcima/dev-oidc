@@ -165,6 +165,25 @@ describe('integration: hub mode auth-code flow', () => {
     }
   });
 
+  // OIDC routes skip the admin guard, so a page DNS-rebound to dev-oidc can
+  // read them. The activation error carries absolute paths from the
+  // developer's machine; it belongs in the log and the admin dashboard.
+  it('does not reveal the activation error on OIDC routes', async () => {
+    const dir = makeTmpDir('dev-oidc-bad-');
+    const badCfg = path.join(dir, 'bad.json');
+    writeFileSync(badCfg, 'not json');
+    const hubCfg = tmpHubConfig([{ slug: 'broken', configPath: badCfg }]);
+    const server = await createHubServer({ hubConfigPath: hubCfg });
+    try {
+      const res = await server.app.inject({ method: 'GET', url: '/broken/.well-known/jwks.json' });
+      expect(res.statusCode).toBe(503);
+      expect(res.payload).not.toContain(dir);
+      expect(res.payload).not.toMatch(/JSON/);
+    } finally {
+      await server.close();
+    }
+  });
+
   it('derives an https:// issuer when server.tls is set and server.publicUrl is omitted', async () => {
     const cfg = tmpProjectConfig();
     const fixturesDir = path.resolve(__dirname, '..', 'fixtures', 'tls');

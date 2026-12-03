@@ -1,3 +1,4 @@
+import { canonicalPath } from '@/shared/canonical-path.js';
 import { createKeyedMutex } from '@/shared/keyed-mutex.js';
 
 // Admin CRUD handlers do read-modify-write across an await (writeConfigFile),
@@ -6,5 +7,6 @@ import { createKeyedMutex } from '@/shared/keyed-mutex.js';
 const mutex = createKeyedMutex();
 
 export function withConfigLock<T>(configPath: string, fn: () => Promise<T>): Promise<T> {
-  return mutex.run(configPath, fn);
+  // Keyed on the file, not the spelling, so aliases of one file serialize.
+  return mutex.run(canonicalPath(configPath), fn);
 }

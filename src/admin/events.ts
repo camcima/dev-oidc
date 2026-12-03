@@ -23,7 +23,13 @@ export function createEventsEmitter(): EventsEmitter {
 
 export interface EventsDeps {
   emitter: EventsEmitter;
+  /** Open streams allowed at once. Each holds a socket and a timer. */
+  maxStreams?: number;
 }
+
+// Far above what a few admin tabs need, low enough that a runaway client
+// cannot pile up sockets and keepalive timers.
+const DEFAULT_MAX_STREAMS = 32;
 
 export function registerEventsRoute(app: FastifyInstance, deps: EventsDeps): void {
   // Track open SSE responses so server shutdown can close them. Without this,
@@ -42,7 +48,15 @@ export function registerEventsRoute(app: FastifyInstance, deps: EventsDeps): voi
     }
   });
 
+  const maxStreams = deps.maxStreams ?? DEFAULT_MAX_STREAMS;
+
   app.get('/admin/events', (request, reply) => {
+    if (active.size >= maxStreams) {
+      void reply
+        .code(503)
+        .send({ error: 'service_unavailable', error_description: 'too many open event streams' });
+      return;
+    }
     reply.raw.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',

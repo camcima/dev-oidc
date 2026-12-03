@@ -172,9 +172,12 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
       return;
     }
     if (result.kind === 'error') {
-      void reply
-        .code(503)
-        .send({ error: 'service_unavailable', error_description: result.tenant.lastError });
+      // The error itself names files on the developer's machine. These routes
+      // skip the admin guard, so it stays in the log and the admin dashboard.
+      void reply.code(503).send({
+        error: 'service_unavailable',
+        error_description: `tenant "${slug}" failed to load; see the dev-oidc log or the admin dashboard`,
+      });
       return;
     }
     (req as FastifyRequest & { tenant: ActiveTenantState }).tenant = result.tenant;
