@@ -1,6 +1,7 @@
 import {
   closeSync,
   existsSync,
+  mkdirSync,
   openSync,
   readFileSync,
   statSync,
@@ -62,6 +63,24 @@ describe('loadHubConfig', () => {
     await loadHubConfig(filePath);
     const mode = statSync(filePath).mode & 0o777;
     expect(mode).toBe(0o600);
+  });
+
+  it('does not create the file when createIfMissing is false', async () => {
+    const tmp = makeTmpDir('dev-oidc-hub-');
+    const filePath = path.join(tmp, 'hub.json');
+
+    await expect(loadHubConfig(filePath, { createIfMissing: false })).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    expect(existsSync(filePath)).toBe(false);
+  });
+
+  it('returns a fresh bootstrap object on each call', async () => {
+    const first = await loadHubConfig(path.join(makeTmpDir('dev-oidc-hub-'), 'hub.json'));
+    first.tenants.push({ slug: 'leak', configPath: '/abs/leak.json', enabled: true });
+
+    const second = await loadHubConfig(path.join(makeTmpDir('dev-oidc-hub-'), 'hub.json'));
+    expect(second.tenants).toEqual([]);
   });
 
   it('reads an existing valid hub config', async () => {
@@ -196,4 +215,36 @@ describe('mutateHubConfig', () => {
     // The lock must be released even after the mutator throws.
     expect(existsSync(`${filePath}.lock`)).toBe(false);
   });
+
+  it('runs the mutator once when it throws an EEXIST error of its own', async () => {
+    const tmp = makeTmpDir('dev-oidc-eexist-');
+    const filePath = path.join(tmp, 'hub.json');
+    let calls = 0;
+    const result = mutateHubConfig(filePath, (cur) => {
+      calls += 1;
+      if (calls === 1) {
+        throw Object.assign(new Error('__mutator_eexist__'), { code: 'EEXIST' });
+      }
+      return cur;
+    });
+
+    await expect(result).rejects.toThrow('__mutator_eexist__');
+    expect(calls).toBe(1);
+  });
+
+  it('times out when a stale lock cannot be removed', async () => {
+    const tmp = makeTmpDir('dev-oidc-lockdir-');
+    const filePath = path.join(tmp, 'hub.json');
+    const lockPath = `${filePath}.lock`;
+
+    // A directory at the lock path looks like a stale lock but unlink can
+    // never remove it, so only the deadline can end the wait.
+    mkdirSync(lockPath);
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(lockPath, past, past);
+
+    await expect(mutateHubConfig(filePath, (cur) => cur, { lockTimeoutMs: 100 })).rejects.toThrow(
+      /timed out waiting/,
+    );
+  }, 3_000);
 });
