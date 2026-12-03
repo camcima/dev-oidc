@@ -8,8 +8,9 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   defaultHubConfigPath,
   loadHubConfig,
@@ -27,6 +28,17 @@ describe('defaultHubConfigPath', () => {
     } finally {
       if (orig === undefined) delete process.env.XDG_CONFIG_HOME;
       else process.env.XDG_CONFIG_HOME = orig;
+    }
+  });
+
+  // The XDG spec says a relative value must be ignored; honouring it put
+  // hub.json under whatever directory dev-oidc was started in.
+  it.each(['relative/xdg', '   '])('ignores XDG_CONFIG_HOME=%j', (value) => {
+    vi.stubEnv('XDG_CONFIG_HOME', value);
+    try {
+      expect(defaultHubConfigPath()).toBe(path.join(homedir(), '.config', 'dev-oidc', 'hub.json'));
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

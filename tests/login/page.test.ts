@@ -86,6 +86,18 @@ describe('renderLoginPage', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
+  it('omits the admin link when no admin UI is served', () => {
+    const html = renderLoginPage({
+      pendingAuthId: 'abc123',
+      profiles,
+      branding,
+      actionUrl: '/authorize/complete',
+      adminUrl: null,
+    });
+    expect(html).not.toContain('class="admin-link"');
+    expect(html).not.toContain('Manage profiles');
+  });
+
   it('includes a link to the admin UI', () => {
     const html = renderLoginPage({
       pendingAuthId: 'abc123',

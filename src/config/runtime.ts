@@ -39,3 +39,12 @@ export function createRuntimeConfig(initial: Config): RuntimeConfig {
     },
   };
 }
+
+/**
+ * Top-level config fields a reload accepts but cannot apply. The signing key
+ * becomes key material once, when the tenant starts, so a changed key keeps
+ * signing with the old one until a restart (or, in hub mode, re-registering).
+ */
+export function restartRequiredChanges(previous: Config, next: Config): string[] {
+  return canonicalize(previous.signingKey) === canonicalize(next.signingKey) ? [] : ['signingKey'];
+}

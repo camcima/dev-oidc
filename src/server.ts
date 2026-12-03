@@ -7,7 +7,7 @@ import { createEventsEmitter, registerEventsRoute, type EventsEmitter } from '@/
 import { renderAdminPage } from '@/admin/page.js';
 import { registerProfilesRoutes } from '@/admin/profiles-routes.js';
 import type { Config } from '@/config/schema.js';
-import { createRuntimeConfig } from '@/config/runtime.js';
+import { createRuntimeConfig, restartRequiredChanges } from '@/config/runtime.js';
 import { watchConfig, type ConfigWatcher } from '@/config/watcher.js';
 import { createLogger, type DevOidcLogger } from '@/logger.js';
 import { registerAuthorize } from '@/oidc/authorize.js';
@@ -88,8 +88,16 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
   if (options.configFilePath) {
     watcher = await watchConfig(options.configFilePath, {
       onReload: (config) => {
+        const ignored = restartRequiredChanges(runtime.get(), config);
         runtime.set(config);
-        logger.info({ slug: '(legacy)' }, 'config reloaded');
+        if (ignored.length > 0) {
+          logger.warn(
+            { slug: '(legacy)', fields: ignored },
+            `config reloaded, but ${ignored.join(', ')} changes need a restart to take effect`,
+          );
+        } else {
+          logger.info({ slug: '(legacy)' }, 'config reloaded');
+        }
       },
       onError: (err) => logger.warn({ err }, 'config reload failed; keeping previous config'),
     });
@@ -136,7 +144,8 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
         .send(renderIndexPage({ tenant, adminEnabled }));
     });
 
-    registerAuthorize(app, { getTenant });
+    // The admin UI exists only when there is a config file to edit.
+    registerAuthorize(app, { getTenant, adminPath: options.configFilePath ? undefined : null });
     registerComplete(app, { getTenant });
     registerToken(app, { getTenant });
     registerLogout(app, { getTenant });

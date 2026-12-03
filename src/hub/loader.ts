@@ -7,8 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { HubConfigSchema, type HubConfig } from '@/hub/schema.js';
 
 export function defaultHubConfigPath(): string {
-  const xdg = process.env.XDG_CONFIG_HOME;
-  if (xdg) return path.join(xdg, 'dev-oidc', 'hub.json');
+  // The XDG spec says a relative value must be ignored. Honouring it put
+  // hub.json under whatever directory dev-oidc was started in.
+  const xdg = process.env.XDG_CONFIG_HOME?.trim();
+  if (xdg && path.isAbsolute(xdg)) return path.join(xdg, 'dev-oidc', 'hub.json');
   return path.join(homedir(), '.config', 'dev-oidc', 'hub.json');
 }
 

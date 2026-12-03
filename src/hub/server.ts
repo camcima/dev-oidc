@@ -8,7 +8,11 @@ import { loadHubConfig } from '@/hub/loader.js';
 import { watchHubConfig, type HubConfigWatcher } from '@/hub/watcher.js';
 import { loadTlsMaterial, type TlsMaterial } from '@/server/tls-loader.js';
 import { createTenantRegistry, type TenantRegistry } from '@/hub/registry.js';
-import { deriveDefaultPublicUrl, requirePublicUrlOrSafeHost } from '@/hub/issuer.js';
+import {
+  deriveDefaultPublicUrl,
+  publicUrlPathPrefix,
+  requirePublicUrlOrSafeHost,
+} from '@/hub/issuer.js';
 import { isReservedSlug, SLUG_REGEX, type HubConfig } from '@/hub/schema.js';
 import type { ActiveTenantState, ErrorTenantState, TenantState } from '@/hub/tenant-state.js';
 import { registerAuthorize } from '@/oidc/authorize.js';
@@ -87,6 +91,14 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
     host: hubConfig.server.host,
     publicUrl: configPublicUrl,
   });
+  const pathPrefix = configPublicUrl ? publicUrlPathPrefix(configPublicUrl) : null;
+  if (pathPrefix !== null) {
+    logger.warn(
+      { publicUrl: configPublicUrl, path: pathPrefix },
+      'publicUrl has a path, but dev-oidc serves its routes at the root; the advertised ' +
+        'endpoints only work behind a reverse proxy that strips this prefix',
+    );
+  }
   const tlsEnabled = hubConfig.server.tls !== undefined;
   const publicUrl =
     configPublicUrl ??
