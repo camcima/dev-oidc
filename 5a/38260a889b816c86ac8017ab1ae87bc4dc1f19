@@ -1,0 +1,47 @@
+src/cli/hub-commands.ts
+  s_67f1d39759a59b::t_51db28ee6bdeb8 8,97-98
+tests/integration/hub-flow.test.ts
+  s_67f1d39759a59b::t_a59fa3e4785e89 168-186
+tests/admin/profiles-routes.test.ts
+  s_67f1d39759a59b::t_7515d7f453f86e 254-284
+tests/cli/register.test.ts
+  s_67f1d39759a59b::t_00057284387dc1 1,85-108
+  s_67f1d39759a59b::t_f5882987777990 109
+src/config/mutex.ts
+  s_67f1d39759a59b::t_51db28ee6bdeb8 1,10-11
+src/admin/events.ts
+  s_67f1d39759a59b::t_8ce9e146483f1c 26-27,30-33,51-52,54-59
+src/admin/profiles-routes.ts
+  s_67f1d39759a59b::t_8efd6d83cf5940 28-29
+  s_67f1d39759a59b::t_51db28ee6bdeb8 30,67
+tests/config/mutex.test.ts
+  s_67f1d39759a59b::t_00057284387dc1 1-2,5,24-35,37
+  s_67f1d39759a59b::t_b94c8a1d0861a9 36,38-41
+tests/hub/schema.test.ts
+  s_67f1d39759a59b::t_00057284387dc1 1-3,25-50
+  s_67f1d39759a59b::t_3425fe84f3ca66 51
+src/hub/server.ts
+  s_67f1d39759a59b::t_8ce9e146483f1c 175-180
+src/hub/schema.ts
+  s_67f1d39759a59b::t_51db28ee6bdeb8 3,15-17,132,135-136,144
+src/shared/canonical-path.ts
+  s_67f1d39759a59b::t_51db28ee6bdeb8 1-16
+tests/admin/events.test.ts
+  s_67f1d39759a59b::t_677bab4a43c8b0 1-2,292-316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a38260a889b816c86ac8017ab1ae87bc4dc1f19",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
