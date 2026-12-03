@@ -1,0 +1,57 @@
+tests/hub/issuer.test.ts
+  s_67f1d39759a59b::t_23d5ae7fa33456 83-99
+.github/workflows/ci.yml
+  s_67f1d39759a59b::t_082e23cc2f47fb 62,101
+Dockerfile
+  s_67f1d39759a59b::t_53894b8b70e949 19-23
+docs/tls.md
+  s_67f1d39759a59b::t_53894b8b70e949 50,83
+  s_67f1d39759a59b::t_dd2e7ffad7c929 84
+tests/admin/guard.test.ts
+  s_67f1d39759a59b::t_f1af09203d1666 3-7,169-227,229,292
+  s_67f1d39759a59b::t_23d5ae7fa33456 228,230-291
+src/server/base.ts
+  s_67f1d39759a59b::t_25fd6d3d9a29d7 94
+  s_67f1d39759a59b::t_b224958bff16ce 7-14,31-35,86,93,96-106
+SECURITY.md
+  s_67f1d39759a59b::t_8b38847030f5aa 7-8
+tests/hub/schema.test.ts
+  s_67f1d39759a59b::t_23d5ae7fa33456 22-30
+examples/hub.json
+  s_67f1d39759a59b::t_53894b8b70e949 5-6
+src/hub/schema.ts
+  s_67f1d39759a59b::t_25fd6d3d9a29d7 73
+README.md
+  s_67f1d39759a59b::t_53894b8b70e949 134-135,143,163,169-170,173,188,223,480-482
+skills/dev-oidc-setup/SKILL.md
+  s_67f1d39759a59b::t_53894b8b70e949 136,176,288,320
+src/hub/issuer.ts
+  s_67f1d39759a59b::t_25fd6d3d9a29d7 1-2,11-16,18-28
+tests/integration/tls.test.ts
+  s_67f1d39759a59b::t_de9d1d1f05c949 75-91
+  s_67f1d39759a59b::t_790d1dafef40f8 70-74,92
+src/admin/guard.ts
+  s_67f1d39759a59b::t_3d927ea335b3c1 83-90,97,99-111,116,118-120,132,144-150
+  s_67f1d39759a59b::t_25fd6d3d9a29d7 91-96,123-126,133,168-180
+  s_67f1d39759a59b::t_2c1ab58dd179e8 98,151
+CONTRIBUTING.md
+  s_67f1d39759a59b::t_53894b8b70e949 51
+tests/server/base-admin.test.ts
+  s_67f1d39759a59b::t_790d1dafef40f8 1-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6953b72d6babddbd8461f4e86a06c0850d8ca26f",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
