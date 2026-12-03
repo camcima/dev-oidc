@@ -1,4 +1,5 @@
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -17,15 +18,31 @@ const BOOTSTRAP: HubConfig = {
   tenants: [],
 };
 
-export async function loadHubConfig(filePath: string): Promise<HubConfig> {
+export interface LoadHubConfigOptions {
+  /**
+   * Write and return an empty bootstrap config when the file is missing.
+   * Defaults to true for startup and CLI paths. The watcher passes false: a
+   * hub.json deleted mid-reload must not be recreated empty, which would
+   * unmount every tenant.
+   */
+  createIfMissing?: boolean;
+}
+
+export async function loadHubConfig(
+  filePath: string,
+  options: LoadHubConfigOptions = {},
+): Promise<HubConfig> {
+  const createIfMissing = options.createIfMissing ?? true;
   let raw: string;
   try {
     raw = await readFile(filePath, 'utf8');
   } catch (error) {
     const nodeError = error as NodeJS.ErrnoException;
-    if (nodeError.code === 'ENOENT') {
+    if (nodeError.code === 'ENOENT' && createIfMissing) {
       await saveHubConfig(filePath, BOOTSTRAP);
-      return BOOTSTRAP;
+      // A copy, so a caller that edits the result can't change what the
+      // next bootstrap looks like.
+      return structuredClone(BOOTSTRAP);
     }
     throw error;
   }
@@ -65,6 +82,11 @@ const LOCK_TIMEOUT_MS = 5_000;
 const LOCK_RETRY_MS = 50;
 const LOCK_STALE_MS = 30_000;
 
+export interface MutateHubConfigOptions {
+  /** How long to wait for another writer's lock before giving up. */
+  lockTimeoutMs?: number;
+}
+
 /**
  * Acquire an exclusive lock on hub.json for the duration of `fn`, then
  * release it. Used to serialize concurrent `dev-oidc register`/`unregister`
@@ -78,26 +100,32 @@ const LOCK_STALE_MS = 30_000;
 export async function mutateHubConfig(
   filePath: string,
   fn: (current: HubConfig) => HubConfig | Promise<HubConfig>,
+  options: MutateHubConfigOptions = {},
 ): Promise<HubConfig> {
   await mkdir(path.dirname(filePath), { recursive: true });
   const lockPath = `${filePath}.lock`;
-  const start = Date.now();
+  const deadline = Date.now() + (options.lockTimeoutMs ?? LOCK_TIMEOUT_MS);
 
   while (true) {
+    let handle: FileHandle;
+    // Only the lock-file open belongs in this try: an EEXIST thrown by the
+    // mutator or the save must surface, not be mistaken for lock contention.
     try {
-      const handle = await open(lockPath, 'wx', 0o600);
-      try {
-        const current = await loadHubConfig(filePath);
-        const next = await fn(current);
-        await saveHubConfig(filePath, next);
-        return next;
-      } finally {
-        await handle.close();
-        await unlink(lockPath).catch(() => undefined);
-      }
+      handle = await open(lockPath, 'wx', 0o600);
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code !== 'EEXIST') throw err;
+
+      // Checked before every retry, including the immediate ones below, so a
+      // stale lock that unlink can't remove (a directory, a permission
+      // error) still ends in a timeout instead of spinning forever.
+      if (Date.now() > deadline) {
+        throw new Error(
+          `dev-oidc: timed out waiting for ${lockPath}; another process may be editing the hub config. ` +
+            `If you're sure no other process is running, delete the lock file manually.`,
+          { cause: err },
+        );
+      }
 
       try {
         const st = await stat(lockPath);
@@ -110,14 +138,18 @@ export async function mutateHubConfig(
         continue;
       }
 
-      if (Date.now() - start > LOCK_TIMEOUT_MS) {
-        throw new Error(
-          `dev-oidc: timed out waiting for ${lockPath}; another process may be editing the hub config. ` +
-            `If you're sure no other process is running, delete the lock file manually.`,
-          { cause: err },
-        );
-      }
       await delay(LOCK_RETRY_MS);
+      continue;
+    }
+
+    try {
+      const current = await loadHubConfig(filePath);
+      const next = await fn(current);
+      await saveHubConfig(filePath, next);
+      return next;
+    } finally {
+      await handle.close();
+      await unlink(lockPath).catch(() => undefined);
     }
   }
 }

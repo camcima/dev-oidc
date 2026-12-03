@@ -95,67 +95,74 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
     });
   }
 
-  const tenant: ActiveTenantState = {
-    slug: '(legacy)',
-    configPath: options.configFilePath ?? '',
-    status: 'active',
-    runtime,
-    keyMaterial,
-    jwks: jwksDocument,
-    codes,
-    pending,
-    watcher,
-    issuer: deriveIssuer(options),
-  };
+  // The watcher is already running, so a later failure (invalid TLS material,
+  // for one) must stop it, or it keeps the process alive with nothing to serve.
+  try {
+    const tenant: ActiveTenantState = {
+      slug: '(legacy)',
+      configPath: options.configFilePath ?? '',
+      status: 'active',
+      runtime,
+      keyMaterial,
+      jwks: jwksDocument,
+      codes,
+      pending,
+      watcher,
+      issuer: deriveIssuer(options),
+    };
 
-  const getTenant = (_req: FastifyRequest): ActiveTenantState => tenant;
+    const getTenant = (_req: FastifyRequest): ActiveTenantState => tenant;
 
-  const listenHost = options.listenHost ?? '127.0.0.1';
-  const listenPort = options.listenPort ?? 8095;
-  const app = await createBaseApp({
-    logger,
-    listenHost,
-    listenPort,
-    publicUrl: options.publicUrl,
-    tls: options.tls,
-    corsOrigins: () => configuredOrigins([runtime.get()], options.publicUrl ?? tenant.issuer),
-  });
+    const listenHost = options.listenHost ?? '127.0.0.1';
+    const listenPort = options.listenPort ?? 8095;
+    const app = await createBaseApp({
+      logger,
+      listenHost,
+      listenPort,
+      publicUrl: options.publicUrl,
+      tls: options.tls,
+      corsOrigins: () => configuredOrigins([runtime.get()], options.publicUrl ?? tenant.issuer),
+    });
 
-  app.get('/.well-known/openid-configuration', async () => buildTenantDiscovery(tenant));
+    app.get('/.well-known/openid-configuration', async () => buildTenantDiscovery(tenant));
 
-  app.get('/.well-known/jwks.json', async () => jwksDocument);
+    app.get('/.well-known/jwks.json', async () => jwksDocument);
 
-  app.get('/', async (_request, reply) => {
-    const adminEnabled = Boolean(options.configFilePath);
-    return reply
-      .code(200)
-      .type('text/html; charset=utf-8')
-      .send(renderIndexPage({ tenant, adminEnabled }));
-  });
-
-  registerAuthorize(app, { getTenant });
-  registerComplete(app, { getTenant });
-  registerToken(app, { getTenant });
-  registerLogout(app, { getTenant });
-  registerUserInfo(app, { getTenant });
-
-  if (options.configFilePath) {
-    registerProfilesRoutes(app, { getTenant });
-    registerEventsRoute(app, { emitter: eventsEmitter });
-    app.get('/admin', async (_request, reply) => {
+    app.get('/', async (_request, reply) => {
+      const adminEnabled = Boolean(options.configFilePath);
       return reply
         .code(200)
         .type('text/html; charset=utf-8')
-        .send(renderAdminPage({ config: runtime.get(), slug: '(legacy)' }));
+        .send(renderIndexPage({ tenant, adminEnabled }));
     });
-  }
 
-  return {
-    app,
-    tenant,
-    close: async () => {
-      if (watcher) await watcher.close();
-      await app.close();
-    },
-  };
+    registerAuthorize(app, { getTenant });
+    registerComplete(app, { getTenant });
+    registerToken(app, { getTenant });
+    registerLogout(app, { getTenant });
+    registerUserInfo(app, { getTenant });
+
+    if (options.configFilePath) {
+      registerProfilesRoutes(app, { getTenant });
+      registerEventsRoute(app, { emitter: eventsEmitter });
+      app.get('/admin', async (_request, reply) => {
+        return reply
+          .code(200)
+          .type('text/html; charset=utf-8')
+          .send(renderAdminPage({ config: runtime.get(), slug: '(legacy)' }));
+      });
+    }
+
+    return {
+      app,
+      tenant,
+      close: async () => {
+        if (watcher) await watcher.close();
+        await app.close();
+      },
+    };
+  } catch (error) {
+    if (watcher) await watcher.close();
+    throw error;
+  }
 }

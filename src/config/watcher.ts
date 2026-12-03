@@ -20,16 +20,21 @@ export async function watchConfig(filePath: string, options: WatchOptions): Prom
   });
 
   let timer: NodeJS.Timeout | null = null;
+  // A reload already in flight when close() runs must not call back into a
+  // caller that has torn down.
+  let closed = false;
 
   const trigger = (): void => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
       loadConfig(filePath)
-        .then(options.onReload)
-        .catch((err: unknown) =>
-          options.onError(err instanceof Error ? err : new Error(String(err))),
-        );
+        .then((config) => {
+          if (!closed) options.onReload(config);
+        })
+        .catch((err: unknown) => {
+          if (!closed) options.onError(err instanceof Error ? err : new Error(String(err)));
+        });
     }, debounceMs);
   };
 
@@ -43,6 +48,7 @@ export async function watchConfig(filePath: string, options: WatchOptions): Prom
 
   return {
     close: async () => {
+      closed = true;
       if (timer) clearTimeout(timer);
       await watcher.close();
     },
