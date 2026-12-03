@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+import http, { type IncomingMessage } from 'node:http';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEventsEmitter, registerEventsRoute } from '@/admin/events.js';
 
@@ -286,5 +287,30 @@ describe('events keepalive', () => {
     h.requestCloseHandlers[0]!(); // client disconnected first
     await h.closeHooks[0]!();
     expect(h.fakeReply.raw.endCalls).toBe(0);
+  });
+});
+
+// Each stream holds a socket and a keepalive timer for as long as the client
+// keeps it open, so the number of streams is capped.
+describe('events stream limit', () => {
+  it('answers 503 once the configured number of streams is open', async () => {
+    const app = Fastify();
+    registerEventsRoute(app, { emitter: createEventsEmitter(), maxStreams: 1 });
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const { port } = app.server.address() as { port: number };
+    const open = (): Promise<IncomingMessage> =>
+      new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port, path: '/admin/events' }, resolve).on('error', reject);
+      });
+    const first = await open();
+    const second = await open();
+    try {
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(503);
+    } finally {
+      first.destroy();
+      second.destroy();
+      await app.close();
+    }
   });
 });

@@ -25,7 +25,9 @@ const DescriptionInput = z.preprocess(
 // Optional fields accept null as well as absence: the admin form submits null
 // for a field the user left blank, and a create call should treat that the
 // same as omitting it.
-const ProfileInput = z.object({
+// Strict like the config schema: an unknown key is a typo to report, not to
+// drop silently while the write succeeds.
+const ProfileInput = z.strictObject({
   id: z.string().min(1),
   displayName: z.string().min(1),
   email: z.email(),
@@ -62,7 +64,7 @@ function toProfile(input: z.infer<typeof ProfileInput>): Profile {
 // replace-everything reading silently deleted givenName/familyName/avatar/
 // locale/hostedDomain/emailVerified from the config file on every save.
 // Explicit `null` is how a caller asks to clear an optional field.
-const ProfilePatch = z.object({
+const ProfilePatch = z.strictObject({
   id: z.string().min(1),
   displayName: z.string().min(1),
   email: z.email(),

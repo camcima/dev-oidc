@@ -251,6 +251,37 @@ describe('admin profiles routes', () => {
   });
 });
 
+// Unknown fields used to be stripped and the write succeeded, so a typo such
+// as `displayname` silently did nothing. The config schema rejects unknown
+// profile keys, and the API now does too.
+describe('admin profile API rejects unknown fields', () => {
+  it('POST answers 400 naming a misspelled field', async () => {
+    const { app } = await buildApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/profiles',
+      payload: { id: 'bob', displayName: 'Bob', email: 'b@x.com', givenname: 'Bob' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { details: string }).details).toContain('givenname');
+    await app.close();
+  });
+
+  it('PUT answers 400 naming a misspelled field and leaves the file alone', async () => {
+    const { app, file } = await buildApp();
+    const before = readFileSync(file, 'utf8');
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/admin/api/profiles/alice',
+      payload: { id: 'alice', displayName: 'Alice', email: 'a@x.com', familyname: 'Smith' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { details: string }).details).toContain('familyname');
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    await app.close();
+  });
+});
+
 describe('concurrent profile mutations', () => {
   it('applies both of two concurrent POSTs (no lost update)', async () => {
     const { app, runtime } = await buildApp();

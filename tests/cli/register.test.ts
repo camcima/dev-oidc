@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runRegister } from '@/cli/hub-commands.js';
@@ -80,6 +80,31 @@ describe('register', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatch(/already registered/);
     expect(result.stderr).toMatch(/already registered to slug "one"/);
+  });
+
+  // The same file reached through a symlinked directory used to count as a
+  // second config, so two tenants wrote one file under different locks.
+  it('refuses a configPath that reaches an already registered file through a symlink', async () => {
+    const hub = newHub();
+    const cfg = newProject();
+    const alias = path.join(makeTmpDir('dev-oidc-alias-'), 'linked');
+    symlinkSync(path.dirname(cfg), alias);
+    await runRegister({ hubConfigPath: hub, configPathArg: cfg, slug: 'one' });
+    const result = await runRegister({
+      hubConfigPath: hub,
+      configPathArg: path.join(alias, 'dev-oidc.config.json'),
+      slug: 'two',
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/already registered to slug "one"/);
+  });
+
+  it('rejects "events", which the admin SSE route shadows', async () => {
+    const hub = newHub();
+    const cfg = newProject();
+    const result = await runRegister({ hubConfigPath: hub, configPathArg: cfg, slug: 'events' });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/reserved/i);
   });
 
   it('rejects when project config is invalid', async () => {

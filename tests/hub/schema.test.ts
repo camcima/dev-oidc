@@ -1,3 +1,6 @@
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { makeTmpDir } from '../shared/tmp-dir.js';
 import { describe, expect, it } from 'vitest';
 import { HubConfigSchema, RESERVED_SLUGS, isReservedSlug } from '@/hub/schema.js';
 
@@ -17,6 +20,33 @@ describe('HubConfigSchema', () => {
     const result = HubConfigSchema.safeParse({ server: validBase.server, tenants: [] });
     if (!result.success) throw result.error;
     expect(result.data.version).toBe('1');
+  });
+
+  it('rejects two tenants whose configPaths reach the same file through a symlink', () => {
+    const dir = makeTmpDir('dev-oidc-hub-alias-');
+    const real = path.join(dir, 'real');
+    mkdirSync(real);
+    writeFileSync(path.join(real, 'dev-oidc.config.json'), '{}');
+    symlinkSync(real, path.join(dir, 'alias'));
+    const result = HubConfigSchema.safeParse({
+      version: '1',
+      server: { port: 8095, host: '127.0.0.1' },
+      tenants: [
+        { slug: 'one', configPath: path.join(real, 'dev-oidc.config.json') },
+        { slug: 'two', configPath: path.join(dir, 'alias', 'dev-oidc.config.json') },
+      ],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.message).toContain('duplicate configPath');
+  });
+
+  it('reserves the "events" slug, which GET /admin/events would shadow', () => {
+    const result = HubConfigSchema.safeParse({
+      version: '1',
+      server: { port: 8095, host: '127.0.0.1' },
+      tenants: [{ slug: 'events', configPath: '/abs/dev-oidc.config.json' }],
+    });
+    expect(result.success).toBe(false);
   });
 
   it('rejects an empty server.host, which would bind every interface', () => {

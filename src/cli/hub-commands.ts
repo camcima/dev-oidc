@@ -5,6 +5,7 @@ import { loadConfig } from '@/config/loader.js';
 import { loadHubConfig, mutateHubConfig } from '@/hub/loader.js';
 import { computeIssuer, deriveDefaultPublicUrl } from '@/hub/issuer.js';
 import { isReservedSlug, SLUG_REGEX } from '@/hub/schema.js';
+import { canonicalPath } from '@/shared/canonical-path.js';
 
 const DEFAULT_PROJECT_CONFIG_FILENAME = 'dev-oidc.config.json';
 
@@ -93,7 +94,8 @@ export async function runRegister(options: RegisterOptions): Promise<CommandResu
           `slug "${slug}" already registered to ${existing.configPath}; use a different --slug or run \`dev-oidc unregister ${slug}\` first`,
         );
       }
-      const pathOwner = hub.tenants.find((t) => t.configPath === absConfig);
+      const target = canonicalPath(absConfig);
+      const pathOwner = hub.tenants.find((t) => canonicalPath(t.configPath) === target);
       if (pathOwner) {
         throw new HubMutationAbort(
           `config ${absConfig} is already registered to slug "${pathOwner.slug}"; unregister it first or use a separate config file`,

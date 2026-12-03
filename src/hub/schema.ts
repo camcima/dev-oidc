@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
+import { canonicalPath } from '@/shared/canonical-path.js';
 import { httpUrl } from '@/shared/url-schema.js';
 
 export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
@@ -11,6 +12,9 @@ export const RESERVED_SLUGS: readonly string[] = [
   '_health',
   '_internal',
   'static',
+  // GET /admin/events (the SSE stream) is matched before /admin/:slug, so a
+  // tenant with this slug could never open its admin page.
+  'events',
 ];
 
 export function isReservedSlug(slug: string): boolean {
@@ -125,9 +129,11 @@ export const HubConfigSchema = z
       seen.add(t.slug);
     }
 
+    // Compared by file identity: a symlinked directory is still one file.
     const seenPaths = new Map<string, string>();
     for (const [i, t] of value.tenants.entries()) {
-      const owner = seenPaths.get(t.configPath);
+      const key = canonicalPath(t.configPath);
+      const owner = seenPaths.get(key);
       if (owner !== undefined) {
         ctx.addIssue({
           code: 'custom',
@@ -135,7 +141,7 @@ export const HubConfigSchema = z
           message: `duplicate configPath "${t.configPath}" (already used by slug "${owner}")`,
         });
       } else {
-        seenPaths.set(t.configPath, t.slug);
+        seenPaths.set(key, t.slug);
       }
     }
   });
