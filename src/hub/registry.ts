@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { loadConfig } from '@/config/loader.js';
-import { createRuntimeConfig } from '@/config/runtime.js';
+import { createRuntimeConfig, restartRequiredChanges } from '@/config/runtime.js';
 import { watchConfig, type ConfigWatcher } from '@/config/watcher.js';
 import { createCodeStore, DEFAULT_CODE_TTL_MS } from '@/oidc/codes.js';
 import { createPendingAuthStore, DEFAULT_PENDING_TTL_MS } from '@/oidc/pending.js';
@@ -123,6 +123,13 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
     try {
       watcher = await watchConfig(entry.configPath, {
         onReload: (newConfig) => {
+          const ignored = restartRequiredChanges(runtime.get(), newConfig);
+          if (ignored.length > 0) {
+            logger.warn(
+              { slug: entry.slug, configPath: entry.configPath, fields: ignored },
+              `config reloaded, but ${ignored.join(', ')} changes need \`dev-oidc unregister ${entry.slug}\` and \`dev-oidc register\` to take effect`,
+            );
+          }
           runtime.set(newConfig);
         },
         onError: (err) => {

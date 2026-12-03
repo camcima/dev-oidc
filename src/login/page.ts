@@ -7,11 +7,15 @@ export interface RenderLoginPageInput {
   profiles: readonly Profile[];
   branding: Branding;
   actionUrl: string;
-  adminUrl: string;
+  /** Null when this server has no admin UI, so the link would only 404. */
+  adminUrl: string | null;
 }
 
 export function renderLoginPage(input: RenderLoginPageInput): string {
   const { pendingAuthId, profiles, branding, actionUrl, adminUrl } = input;
+
+  const adminLink =
+    adminUrl === null ? '' : html`<a class="admin-link" href="${adminUrl}">Manage profiles →</a>`;
 
   const logo = branding.logoUrl
     ? html`<img class="logo" src="${branding.logoUrl}" alt="${branding.title} logo" />`
@@ -47,7 +51,7 @@ export function renderLoginPage(input: RenderLoginPageInput): string {
         ${logo}
         <h1>${branding.title}</h1>
         <div class="grid">${tiles}</div>
-        <a class="admin-link" href="${adminUrl}">Manage profiles →</a>
+        ${adminLink}
       </body>
     </html>`;
 

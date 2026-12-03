@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '@/config/schema.js';
-import { createRuntimeConfig } from '@/config/runtime.js';
+import { createRuntimeConfig, restartRequiredChanges } from '@/config/runtime.js';
 
 function baseConfig(): Config {
   return {
@@ -67,5 +67,23 @@ describe('createRuntimeConfig', () => {
     unsubscribe();
     r.set({ ...baseConfig(), signingKey: { ...baseConfig().signingKey, kid: 'k9' } });
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+// The signing key is turned into key material once, at activation. A reload
+// that changes it applies the rest of the file but not the key, and used to
+// report a clean "config reloaded" anyway.
+describe('restartRequiredChanges', () => {
+  it('reports a changed signingKey', () => {
+    const next = {
+      ...baseConfig(),
+      signingKey: { kid: 'k2', alg: 'RS256' as const, source: 'generate' as const },
+    };
+    expect(restartRequiredChanges(baseConfig(), next)).toEqual(['signingKey']);
+  });
+
+  it('reports nothing for changes that apply on reload', () => {
+    const next = { ...baseConfig(), tokenTtlSeconds: 60, profiles: [] };
+    expect(restartRequiredChanges(baseConfig(), next)).toEqual([]);
   });
 });

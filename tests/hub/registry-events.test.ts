@@ -1,4 +1,6 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { Writable } from 'node:stream';
+import pino from 'pino';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createTenantRegistry } from '@/hub/registry.js';
@@ -63,6 +65,37 @@ describe('tenant config reload emits exactly one profilesChanged', () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(events).toEqual([]);
+    await reg.closeAll();
+  });
+});
+
+describe('tenant config reload that needs a restart', () => {
+  it('warns that a signingKey change does not apply until the tenant is re-registered', async () => {
+    const warnings: string[] = [];
+    const stream = new Writable({
+      write(chunk: Buffer, _enc, done) {
+        const line = JSON.parse(chunk.toString()) as { level: number; msg: string };
+        if (line.level === 40) warnings.push(line.msg);
+        done();
+      },
+    });
+    const reg = createTenantRegistry({
+      publicUrl: 'http://localhost:8095',
+      logger: pino({ level: 'info' }, stream),
+    });
+    const dir = makeTmpDir('dev-oidc-signing-change-');
+    const cfgPath = path.join(dir, 'dev-oidc.config.json');
+    writeConfig(cfgPath, [{ id: 'alice', name: 'Alice' }]);
+    await reg.add({ slug: 'app', configPath: cfgPath, enabled: true });
+
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { signingKey: { kid: string } };
+    cfg.signingKey.kid = 'k2';
+    writeFileSync(cfgPath, JSON.stringify(cfg));
+
+    await vi.waitFor(() => expect(warnings.some((m) => m.includes('signingKey'))).toBe(true), {
+      timeout: 5_000,
+      interval: 20,
+    });
     await reg.closeAll();
   });
 });
