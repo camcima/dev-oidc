@@ -1,0 +1,19 @@
+.prettierignore
+  s_67f1d39759a59b::t_8eab0348dcd282 6-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "47f65da171e941105ba8baab3d818510ebf849b9",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
