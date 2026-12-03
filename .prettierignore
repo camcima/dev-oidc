@@ -3,3 +3,7 @@ dist
 coverage
 package-lock.json
 CHANGELOG.md
+
+# deepsec scanner workspace and exported findings — generated, not source.
+.deepsec
+findings
