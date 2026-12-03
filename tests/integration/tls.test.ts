@@ -67,6 +67,29 @@ describe('TLS integration (real socket)', () => {
     expect(statusCode).toBe(308);
     expect(headers.location).toMatch(/^https:\/\/.*\/\.well-known\/openid-configuration$/);
   });
+
+  // The admin guard reads the peer address from the socket. httpolyglot hands
+  // Fastify a TLS socket layered over the raw one; if that hid remoteAddress,
+  // every HTTPS admin request would be refused as non-local.
+  it('sees a loopback peer address on HTTPS admin requests', async () => {
+    // A bare `Host: 127.0.0.1` passes the Host allowlist (the test listens on
+    // an ephemeral port), so only the peer check can refuse this request.
+    const statusCode = await new Promise<number | undefined>((resolve, reject) => {
+      https
+        .get(
+          `https://127.0.0.1:${String(port)}/admin/api/profiles`,
+          { rejectUnauthorized: false, headers: { host: '127.0.0.1' } },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        )
+        .on('error', reject);
+    });
+    // No admin routes are registered here, so a request the guard lets
+    // through ends as a 404; a refused one would be a 403.
+    expect(statusCode).toBe(404);
+  });
 });
 
 function fetchHttps(url: string): Promise<string> {

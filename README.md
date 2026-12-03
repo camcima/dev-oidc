@@ -131,6 +131,8 @@ Minimal `hub.json`:
 }
 ```
 
+`"host": "0.0.0.0"` is for the container, where the port mapping below decides who can connect. For a native Hub, use `"host": "127.0.0.1"`.
+
 Compose snippet (Linux/WSL):
 
 ```yaml
@@ -138,7 +140,7 @@ services:
   dev-oidc:
     image: ghcr.io/camcima/dev-oidc:0.4.1
     ports:
-      - '8095:8095'
+      - '127.0.0.1:8095:8095'
     volumes:
       - ./hub.json:/config/hub.json:ro
       - dev-oidc-data:/data
@@ -158,16 +160,17 @@ Same-port HTTP→HTTPS redirect via [`@httptoolkit/httpolyglot`](https://github.
 > **Where the image lives:** the container image is published to the **GitHub Container Registry (GHCR)** at `ghcr.io/camcima/dev-oidc` — **not** Docker Hub. Always use the fully-qualified `ghcr.io/camcima/dev-oidc:<version>` reference. A bare name like `dev-oidc` or `camcima2/dev-oidc` resolves to Docker Hub, where no image is published, and the pull will fail. Browse tags at <https://github.com/camcima/dev-oidc/pkgs/container/dev-oidc>.
 
 ```bash
-docker run --rm -p 8095:8095 \
+docker run --rm -p 127.0.0.1:8095:8095 \
   -v "$(pwd)/dev-oidc.config.json:/config/config.json:ro" \
   -v dev-oidc-data:/data \
   ghcr.io/camcima/dev-oidc:0.4.1
 ```
 
-- `/config/config.json` — your config file (see [Config reference](#config-reference)). With `:ro`, the admin UI can show profiles but every edit answers `503 config_not_writable`. To edit profiles from the admin UI, drop `:ro`; the container's `node` user (uid 1000) needs write access to the file. The admin API has no login, so a writable mount is another reason to publish the port on loopback only (`-p 127.0.0.1:8095:8095`).
+- `/config/config.json` — your config file (see [Config reference](#config-reference)). With `:ro`, the admin UI can show profiles but every edit answers `503 config_not_writable`. To edit profiles from the admin UI, drop `:ro`; the container's `node` user (uid 1000) needs write access to the file.
+- `-p 127.0.0.1:8095:8095` publishes the port on your machine only. Keep the `127.0.0.1:` prefix: the admin API has no login, and the image sets `DEV_OIDC_ADMIN_ALLOW_REMOTE=1` because Docker traffic never arrives from loopback, so the port mapping is what keeps other machines out. Containers on the same compose network reach dev-oidc by service name either way.
 - `/data` — optional persistent volume for the signing key (see [Signing-key persistence](#signing-key-persistence)).
 
-The image listens on port `8095` inside the container. If you map it to a different host port (e.g. `-p 9000:8095`), pass `-e DEV_OIDC_PUBLIC_URL=http://localhost:9000` so the issuer dev-oidc advertises in discovery matches the URL relying parties actually call. The image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` only fits the `8095:8095` mapping.
+The image listens on port `8095` inside the container. If you map it to a different host port (e.g. `-p 127.0.0.1:9000:8095`), pass `-e DEV_OIDC_PUBLIC_URL=http://localhost:9000` so the issuer dev-oidc advertises in discovery matches the URL relying parties actually call. The image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` only fits the `8095:8095` mapping.
 
 ---
 
@@ -182,7 +185,7 @@ services:
       - ./dev-oidc.config.json:/config/config.json:ro
       - dev-oidc-data:/data
     ports:
-      - '8095:8095'
+      - '127.0.0.1:8095:8095'
     environment:
       # Override the image's default `http://localhost:8095` so the issuer
       # advertised in discovery matches the URL `your-api` actually calls
@@ -217,6 +220,7 @@ volumes:
 - Use `http://dev-oidc:8095` (the compose service name) for **server-to-server** calls between containers on the shared Docker network — for example, your API validating JWTs by fetching JWKS. The `DEV_OIDC_PUBLIC_URL` env on the dev-oidc service ensures the issuer claim in the discovery doc and JWTs matches that.
 - Use `http://localhost:8095` for **browser-side** redirects and token calls — the user's browser doesn't resolve Docker service names. Pick whichever URL the majority of clients use as the issuer; for SPA + browser flows, set `DEV_OIDC_PUBLIC_URL: http://localhost:8095` (the image default) and have your-api validate against that same URL.
 - The image's default `CMD` already passes `--host 0.0.0.0` so the published port is reachable from the host. The project config no longer accepts `host`/`port` fields — both are CLI/Hub concerns now.
+- Publish the port as `127.0.0.1:8095:8095`, not `8095:8095`. The bare form listens on every interface of your machine, and the admin API has no login.
 - `--public-url` on the CLI overrides `DEV_OIDC_PUBLIC_URL` if you'd rather pass it explicitly via `command:`.
 
 ---
@@ -473,7 +477,9 @@ Visit `http://localhost:8095/admin` to:
 
 The admin UI subscribes to a Server-Sent Events stream at `/admin/events`. When the JSON config file is edited externally (by another tool, another human, or a coding agent), a "Config changed on disk" banner appears so you can reload.
 
-**No authentication on `/admin`.** Admin routes reject requests whose `Host`, `Origin`, or `Sec-Fetch-Site` header points to another site, which stops DNS-rebinding and cross-site form attacks from a browser. Beyond that, the default `127.0.0.1` bind is the only protection. If you run dev-oidc somewhere network-reachable, put it behind a firewall, reverse-proxy auth, or a VPN. dev-oidc is a development tool, not a production service.
+**No authentication on `/admin`.** Admin routes reject requests whose `Host`, `Origin`, or `Sec-Fetch-Site` header points to another site, which stops DNS-rebinding and cross-site form attacks from a browser. Those headers are chosen by the client, so they do not stop a script on another machine. That is the job of the peer-address check: admin routes answer only clients connecting from loopback, even when dev-oidc listens on `0.0.0.0`. Other clients get `403`.
+
+`DEV_OIDC_ADMIN_ALLOW_REMOTE=1` turns that check off. The Docker image sets it, because published-port traffic reaches the container from the Docker bridge, not from loopback; there, publishing the port as `127.0.0.1:8095:8095` is what keeps the admin API on your machine. If you deliberately expose dev-oidc on a network, put it behind a firewall, reverse-proxy auth, or a VPN. dev-oidc is a development tool, not a production service.
 
 From the login page itself, a small "Manage profiles →" link jumps to `/admin` for quick iteration.
 

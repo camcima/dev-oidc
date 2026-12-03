@@ -19,6 +19,15 @@ describe('HubConfigSchema', () => {
     expect(result.data.version).toBe('1');
   });
 
+  it('rejects an empty server.host, which would bind every interface', () => {
+    const result = HubConfigSchema.safeParse({
+      version: '1',
+      server: { port: 8095, host: '' },
+      tenants: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
   it('defaults server.port to 8095 and host to 127.0.0.1', () => {
     const result = HubConfigSchema.safeParse({ version: '1', server: {}, tenants: [] });
     if (!result.success) throw result.error;

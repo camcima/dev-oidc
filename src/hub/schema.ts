@@ -70,7 +70,7 @@ const TlsSchema = z
 // shipped examples/hub.json relies on whenever the CLI rewrote the file.
 const ServerSchema = z.looseObject({
   port: z.number().int().positive().default(8095),
-  host: z.string().default('127.0.0.1'),
+  host: z.string().min(1).default('127.0.0.1'),
   publicUrl: httpUrl({ allowQuery: false }).optional(),
   tls: TlsSchema.optional(),
 });

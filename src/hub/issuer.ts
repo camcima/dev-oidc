@@ -1,3 +1,5 @@
+import { isIPv6 } from 'node:net';
+
 export function stripTrailingSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
@@ -6,10 +8,24 @@ export function computeIssuer(input: { publicUrl: string; slug: string }): strin
   return `${stripTrailingSlash(input.publicUrl)}/${input.slug}`;
 }
 
-const BIND_ALL_HOSTS = new Set(['0.0.0.0', '::', '0::', '[::]', '[::0]', '0:0:0:0:0:0:0:0']);
-
+/**
+ * True when listening on `host` binds every interface. A literal list missed
+ * equivalent spellings: Node treats an empty host as "any", the resolver reads
+ * inet_aton forms such as `0` or `0x0` as 0.0.0.0, and `::ffff:0.0.0.0` is the
+ * IPv4-mapped any-address. The WHATWG URL parser normalizes all of them.
+ */
 export function isBindAllHost(host: string): boolean {
-  return BIND_ALL_HOSTS.has(host);
+  if (host === '') return true;
+  const bare = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  try {
+    if (isIPv6(bare)) {
+      const normalized = new URL(`http://[${bare}]`).hostname;
+      return normalized === '[::]' || normalized === '[::ffff:0:0]';
+    }
+    return new URL(`http://${bare}`).hostname === '0.0.0.0';
+  } catch {
+    return false;
+  }
 }
 
 /**

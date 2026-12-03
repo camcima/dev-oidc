@@ -16,6 +16,11 @@ ENV NODE_ENV=production
 # (e.g. `-e DEV_OIDC_PUBLIC_URL=https://idp.example.com:8443`) when relying
 # parties resolve dev-oidc through a different name than 0.0.0.0.
 ENV DEV_OIDC_PUBLIC_URL=http://localhost:8095
+# Admin routes normally answer only loopback clients, but published-port
+# traffic reaches the container from the Docker bridge gateway. The host port
+# mapping is what keeps the admin API private here: publish it as
+# `-p 127.0.0.1:8095:8095`. Set to 0 to refuse every admin request.
+ENV DEV_OIDC_ADMIN_ALLOW_REMOTE=1
 # Auto-mkcert provisioning caches leaf certs at $XDG_CACHE_HOME/dev-oidc/certs.
 # Anchoring it to /data ensures the cache persists when an operator mounts a
 # volume at /data (the documented signing-key persistence path), so cert
