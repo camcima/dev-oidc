@@ -80,23 +80,57 @@ function decodedPath(url: string): string {
 
 export interface AdminGuardOptions {
   allowedHosts: Set<string>;
+  /**
+   * Serve admin routes to clients that are not on this machine. Off by
+   * default: the admin API has no login, and the Host allowlist only stops
+   * browsers. Docker needs it on, because published-port traffic reaches the
+   * container from the bridge gateway, not from loopback; there the host port
+   * mapping (`-p 127.0.0.1:8095:8095`) is what keeps the admin API private.
+   */
+  allowRemote?: boolean;
+  /**
+   * The configured public URL. Its origin is accepted as same-origin too, for
+   * a proxy that terminates TLS in front of dev-oidc: the browser's Origin is
+   * then `https://…` while the request reaches dev-oidc over plain http.
+   */
+  publicUrl?: string | undefined;
+}
+
+export const ADMIN_ALLOW_REMOTE_ENV = 'DEV_OIDC_ADMIN_ALLOW_REMOTE';
+
+/** Reads the remote-admin opt-in. Only an explicit yes turns it on. */
+export function adminAllowRemoteFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env[ADMIN_ALLOW_REMOTE_ENV]?.trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'yes';
+}
+
+/** 127.0.0.0/8, ::1, and IPv4 loopback seen through a dual-stack socket. */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (address === undefined) return false;
+  const v4 = address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
+  return address === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v4);
 }
 
 /**
  * Registers an `onRequest` hook that protects `/admin` and `/admin/...`
- * routes from cross-origin attacks.
+ * routes from other machines and from cross-origin attacks.
  *
+ * - Other machines: unless `allowRemote` is set, the peer address must be
+ *   loopback. Every header below is chosen by the client, so this is the only
+ *   check a non-browser client on the network cannot get around.
  * - DNS rebinding: requires `Host` to be in `allowedHosts`.
  * - CSRF: rejects requests where `Sec-Fetch-Site` is cross-site/same-site,
- *   or where `Origin`/`Referer` is present and does not match the request's
- *   own host. (Same-origin requests, and same-server tools that do not send
- *   `Origin` like curl, are allowed.)
+ *   or where `Origin` (or, when it is absent, `Referer`) is not exactly this
+ *   request's origin: scheme, host and port. A header that is present but
+ *   does not parse is rejected too. Requests without either header, like
+ *   curl's, are allowed.
  *
  * OIDC routes (discovery, jwks, authorize, token, logout) are intentionally
  * not protected — RP SPAs need cross-origin access to them.
  */
 export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOptions): void {
-  const { allowedHosts } = options;
+  const { allowedHosts, allowRemote = false } = options;
+  const publicOrigin = options.publicUrl ? safeParseUrl(options.publicUrl)?.origin : undefined;
 
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     // The router decodes percent-escapes before matching, so the raw URL is
@@ -106,6 +140,14 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
     // under /admin are still covered.
     const isAdmin = isAdminPath(req.routeOptions.url) || isAdminPath(decodedPath(req.url));
     if (!isAdmin) return;
+
+    if (!allowRemote && !isLoopbackAddress(req.socket.remoteAddress)) {
+      void reply.code(403).send({
+        error: 'forbidden',
+        error_description: `admin routes only answer clients on this machine; set ${ADMIN_ALLOW_REMOTE_ENV}=1 to allow others (the admin API has no login)`,
+      });
+      return;
+    }
 
     const host = req.headers.host;
     if (!host || !allowedHosts.has(normalizeHostHeader(host))) {
@@ -123,13 +165,19 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
       return;
     }
 
-    const origin = req.headers.origin;
-    const referer = req.headers.referer;
-    const claimed = origin ?? (typeof referer === 'string' ? safeParseUrl(referer)?.origin : null);
-    if (claimed) {
-      const claimedUrl = safeParseUrl(claimed);
-      const claimedHost = claimedUrl?.host;
-      if (!claimedHost || !allowedHosts.has(normalizeHostHeader(claimedHost))) {
+    // Presence, not truthiness: an empty Origin must not skip the check, and
+    // Referer is consulted only when Origin is absent altogether.
+    const claimed = req.headers.origin ?? req.headers.referer;
+    if (claimed !== undefined) {
+      const claimedOrigin = safeParseUrl(claimed)?.origin;
+      // URL drops only the scheme's real default port, so `localhost:80` and
+      // `http://localhost` compare equal while `http://localhost:443` does not.
+      const ownOrigin = safeParseUrl(`${req.protocol}://${host}`)?.origin;
+      const sameOrigin =
+        claimedOrigin !== undefined &&
+        claimedOrigin !== 'null' &&
+        (claimedOrigin === ownOrigin || claimedOrigin === publicOrigin);
+      if (!sameOrigin) {
         void reply.code(403).send({ error: 'forbidden', error_description: 'origin not allowed' });
         return;
       }

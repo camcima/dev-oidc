@@ -4,8 +4,14 @@ import type { TLSSocket } from 'node:tls';
 import httpolyglot from '@httptoolkit/httpolyglot';
 import cors from '@fastify/cors';
 import formbody from '@fastify/formbody';
-import { buildAdminAllowedHosts, registerAdminGuard } from '@/admin/guard.js';
-import { pickRedirectHost } from '@/hub/issuer.js';
+import {
+  ADMIN_ALLOW_REMOTE_ENV,
+  adminAllowRemoteFromEnv,
+  buildAdminAllowedHosts,
+  isLoopbackAddress,
+  registerAdminGuard,
+} from '@/admin/guard.js';
+import { isBindAllHost, pickRedirectHost } from '@/hub/issuer.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import type { DevOidcLogger } from '@/logger.js';
 import { buildDiscoveryDocument, type DiscoveryDocument } from '@/oidc/discovery.js';
@@ -22,6 +28,11 @@ export interface BaseAppOptions {
   tls?: TlsMaterial | undefined;
   /** Consulted per request so hot-reloaded config takes effect immediately. */
   corsOrigins: () => Set<string>;
+  /**
+   * Serve admin routes to non-loopback clients. Defaults to
+   * DEV_OIDC_ADMIN_ALLOW_REMOTE, which the Docker image sets.
+   */
+  adminAllowRemote?: boolean | undefined;
 }
 
 /**
@@ -72,13 +83,27 @@ export async function createBaseApp(options: BaseAppOptions): Promise<FastifyIns
     });
   }
 
+  const adminAllowRemote = options.adminAllowRemote ?? adminAllowRemoteFromEnv();
   registerAdminGuard(app, {
     allowedHosts: buildAdminAllowedHosts({
       listenHost: options.listenHost,
       listenPort: options.listenPort,
       publicUrl: options.publicUrl,
     }),
+    allowRemote: adminAllowRemote,
+    publicUrl: options.publicUrl,
   });
+  const listensBeyondLoopback =
+    isBindAllHost(options.listenHost) ||
+    !(isLoopbackAddress(options.listenHost) || options.listenHost === 'localhost');
+  if (adminAllowRemote && listensBeyondLoopback) {
+    // Inside a container dev-oidc cannot see how the port is published, so
+    // say what keeps the admin API private rather than guessing.
+    options.logger.warn(
+      `admin routes have no login and ${ADMIN_ALLOW_REMOTE_ENV} lets any client that can reach this port use them; ` +
+        'in Docker, publish the port on loopback only (-p 127.0.0.1:8095:8095)',
+    );
+  }
 
   await app.register(cors, {
     origin: createCorsOriginDelegate(options.corsOrigins),

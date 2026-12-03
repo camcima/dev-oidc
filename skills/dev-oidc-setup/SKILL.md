@@ -133,7 +133,7 @@ A typical `~/.config/dev-oidc/hub.json` looks like this (the `tls: {}` line is t
 {
   "server": {
     "port": 8095,
-    "host": "0.0.0.0",
+    "host": "127.0.0.1",
     "publicUrl": "https://dev-oidc.localhost:8095",
     "tls": {}
   },
@@ -173,7 +173,7 @@ TLS flags (v0.3+):
 #### Bare Docker
 
 ```bash
-docker run --rm -p 8095:8095 \
+docker run --rm -p 127.0.0.1:8095:8095 \
   -v "$(pwd)/dev-oidc.config.json:/config/config.json:ro" \
   ghcr.io/camcima/dev-oidc:0.4.0
 ```
@@ -285,7 +285,7 @@ services:
       - ./dev-oidc.config.json:/config/config.json:ro
       # - dev-oidc-data:/data        # Uncomment if signingKey.source is "file:/data/..."
     ports:
-      - '8095:8095'
+      - '127.0.0.1:8095:8095'
     healthcheck:
       test:
         - CMD-SHELL
@@ -317,7 +317,7 @@ services:
   dev-oidc:
     image: ghcr.io/camcima/dev-oidc:0.4.0
     ports:
-      - '8095:8095'
+      - '127.0.0.1:8095:8095'
     volumes:
       - ./dev-oidc.config.json:/config/config.json:ro
       - ./hub.json:/config/hub.json:ro

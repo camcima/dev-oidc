@@ -2,7 +2,8 @@
   "version": "1",
   "server": {
     "port": 8095,
-    "host": "0.0.0.0",
+    "host": "127.0.0.1",
+    "//host": "Use 0.0.0.0 only inside a container, and publish the port there as 127.0.0.1:8095:8095.",
     "publicUrl": "https://dev-oidc.localhost:8095",
 
     "//": "TLS — uncomment ONE of the four valid forms below.",

@@ -47,7 +47,7 @@ services:
   dev-oidc:
     image: ghcr.io/camcima/dev-oidc:0.3.1
     ports:
-      - '8095:8095'
+      - '127.0.0.1:8095:8095'
     volumes:
       - ./hub.json:/config/hub.json:ro
       - dev-oidc-data:/data
@@ -79,6 +79,8 @@ The corresponding `hub.json`:
   "tenants": []
 }
 ```
+
+`"host": "0.0.0.0"` is right inside the container; the `127.0.0.1:8095:8095` port mapping is what keeps it on your machine. A native Hub should use `"host": "127.0.0.1"`.
 
 Add `127.0.0.1 dev-oidc.localhost` to your `/etc/hosts` so the SAN resolves locally.
 

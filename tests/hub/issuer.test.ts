@@ -80,6 +80,23 @@ describe('isBindAllHost', () => {
   it.each(['127.0.0.1', 'localhost', '::1', '192.168.1.10'])('does not flag %s', (host) => {
     expect(isBindAllHost(host)).toBe(false);
   });
+
+  // Each of these binds every interface: Node treats an empty host as "any",
+  // the resolver reads inet_aton forms like "0" as 0.0.0.0, and
+  // ::ffff:0.0.0.0 is the IPv4-mapped any-address.
+  it.each(['', '0', '0x0', '0.0', '00', '::0', '::ffff:0.0.0.0', '[::ffff:0.0.0.0]'])(
+    'flags the any-address spelled %j',
+    (host) => {
+      expect(isBindAllHost(host)).toBe(true);
+    },
+  );
+
+  it.each(['127.1', 'example.com', '10.0.0.1', '::ffff:127.0.0.1', 'not a host'])(
+    'does not flag %j',
+    (host) => {
+      expect(isBindAllHost(host)).toBe(false);
+    },
+  );
 });
 
 describe('pickRedirectHost', () => {
