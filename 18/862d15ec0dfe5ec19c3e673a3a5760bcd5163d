@@ -1,0 +1,40 @@
+src/oidc/complete.ts
+  s_67f1d39759a59b::t_9f6e0381367a87 13-16
+src/oidc/logout.ts
+  s_67f1d39759a59b::t_7a6633ad876072 2-3,15-38,44,72-92
+tests/oidc/authorize-errors.test.ts
+  s_67f1d39759a59b::t_9f6e0381367a87 219-223,225-231
+  s_67f1d39759a59b::t_f26b93ae6487d5 10-11,60,196,211-218,224
+  s_67f1d39759a59b::t_5468ff3d47455b 232
+tests/oidc/keys.test.ts
+  s_67f1d39759a59b::t_c3d1e586a226f6 235-273
+src/oidc/keys.ts
+  s_67f1d39759a59b::t_53ed5c65b4ff57 149-163
+src/oidc/authorize.ts
+  s_67f1d39759a59b::t_fd4f492007769f 12-14,159-161,165-169
+  s_67f1d39759a59b::t_9f6e0381367a87 222-231
+  s_67f1d39759a59b::t_b48ce86364e625 170
+tests/oidc/authorize.test.ts
+  s_67f1d39759a59b::t_f26b93ae6487d5 56
+  s_67f1d39759a59b::t_fd4f492007769f 130
+tests/server/cors.test.ts
+  s_67f1d39759a59b::t_d263f6ac53c619 132-176
+tests/oidc/logout-client-scope.test.ts
+  s_67f1d39759a59b::t_44cc7d6fcc09c0 1-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "18862d15ec0dfe5ec19c3e673a3a5760bcd5163d",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
