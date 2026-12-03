@@ -1,0 +1,45 @@
+src/hub/registry.ts
+  s_67f1d39759a59b::t_6d89539b92d76e 4,126-132
+tests/hub/registry-events.test.ts
+  s_67f1d39759a59b::t_6d89539b92d76e 1-3,71-98
+  s_67f1d39759a59b::t_f16aa3d2a79167 99-101
+tests/login/page.test.ts
+  s_67f1d39759a59b::t_c5dc0a2d88244b 89-96,98-100
+  s_67f1d39759a59b::t_3ebda03e115816 97
+tests/server/startup-warnings.test.ts
+  s_67f1d39759a59b::t_4c5558dd34960d 1-118
+tests/hub/loader.test.ts
+  s_67f1d39759a59b::t_4c5558dd34960d 11,13
+  s_67f1d39759a59b::t_c5dc0a2d88244b 34-44
+src/hub/server.ts
+  s_67f1d39759a59b::t_b0c2cfa28041dd 11-15,94-101
+src/server.ts
+  s_67f1d39759a59b::t_b0c2cfa28041dd 10,91,93-100,147-148
+src/login/page.ts
+  s_67f1d39759a59b::t_b0c2cfa28041dd 10-11,17-19,54
+src/config/runtime.ts
+  s_67f1d39759a59b::t_6d89539b92d76e 42-50
+tests/config/runtime.test.ts
+  s_67f1d39759a59b::t_6d89539b92d76e 3,72-88
+  s_67f1d39759a59b::t_c1bfb6de0ef8d4 89
+src/hub/loader.ts
+  s_67f1d39759a59b::t_b0c2cfa28041dd 10-13
+src/oidc/authorize.ts
+  s_67f1d39759a59b::t_b0c2cfa28041dd 18-22,219-220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bcc640eb042871cbb0524320af88be5efff6a642",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
