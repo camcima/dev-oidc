@@ -1,0 +1,40 @@
+tests/config/writer-ebusy.test.ts
+  s_67f1d39759a59b::t_a77cc889fdda80 1-53
+src/config/writer.ts
+  s_67f1d39759a59b::t_53629c4796019f 12,18
+  s_67f1d39759a59b::t_4c5fba54fcfff1 5-11,13-17,19-35,37-38,44,47-55
+tests/admin/profiles-routes-disk.test.ts
+  s_67f1d39759a59b::t_579ff859221ca4 102-122
+  s_67f1d39759a59b::t_1740d10b6ffb97 1
+  s_67f1d39759a59b::t_3ae543d91368ba 123
+src/admin/profiles-routes.ts
+  s_67f1d39759a59b::t_c936dd662e7b08 139-142,144
+  s_67f1d39759a59b::t_5f1ebb9394b6eb 5
+  s_67f1d39759a59b::t_668ed372fcdf81 143
+tests/config/writer-fallback.test.ts
+  s_67f1d39759a59b::t_fe38489db7e66b 1-71
+.github/workflows/ci.yml
+  s_67f1d39759a59b::t_082e23cc2f47fb 100
+  s_67f1d39759a59b::t_1c8d30a4baa211 78-99,101-113
+  s_67f1d39759a59b::t_dca3fd4179cfbf 114
+Dockerfile
+  s_67f1d39759a59b::t_9f28fa9e3ada8b 56-58
+README.md
+  s_67f1d39759a59b::t_434b50cb53a54e 167,471,544
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "54cce7189a9b573997b9bc94a47ff47f8f8a3cd6",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
