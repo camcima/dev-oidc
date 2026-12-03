@@ -128,6 +128,28 @@ describe('CORS helpers tolerate malformed input', () => {
     );
     expect([...origins].sort()).toEqual(['http://a.test:1', 'http://b.test:2']);
   });
+
+  it('skips values whose origin is opaque instead of allowlisting "null"', () => {
+    // A custom-scheme redirect URI (native apps) or a scheme-less publicUrl
+    // parses as a URL but has the opaque origin "null", which browsers send
+    // as the Origin header from sandboxed iframes and file:// pages.
+    const origins = configuredOrigins(
+      [
+        {
+          ...config(),
+          clients: [
+            {
+              ...config().clients[0]!,
+              redirectUris: ['com.example.app:/callback', 'http://good.test:3000/cb'],
+              postLogoutRedirectUris: [],
+            },
+          ],
+        },
+      ],
+      'localhost:8095',
+    );
+    expect([...origins]).toEqual(['http://good.test:3000']);
+  });
 });
 
 // /authorize and /authorize/complete are pages a browser navigates to, never

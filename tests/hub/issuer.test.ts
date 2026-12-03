@@ -5,6 +5,7 @@ import {
   formatHostPort,
   isBindAllHost,
   pickRedirectHost,
+  publicUrlPathPrefix,
   requirePublicUrlOrSafeHost,
 } from '@/hub/issuer.js';
 
@@ -193,5 +194,21 @@ describe('requirePublicUrlOrSafeHost', () => {
   it('passes for loopback hosts even without publicUrl', () => {
     expect(() => requirePublicUrlOrSafeHost({ host: '127.0.0.1' })).not.toThrow();
     expect(() => requirePublicUrlOrSafeHost({ host: 'localhost' })).not.toThrow();
+  });
+});
+
+describe('publicUrlPathPrefix', () => {
+  it('returns null for a root publicUrl, with or without a trailing slash', () => {
+    expect(publicUrlPathPrefix('http://localhost:8095')).toBeNull();
+    expect(publicUrlPathPrefix('http://localhost:8095/')).toBeNull();
+  });
+
+  it('returns the path when the publicUrl has a prefix', () => {
+    expect(publicUrlPathPrefix('https://host.test/idp')).toBe('/idp');
+    expect(publicUrlPathPrefix('https://host.test/idp/')).toBe('/idp/');
+  });
+
+  it('returns null for an unparseable publicUrl', () => {
+    expect(publicUrlPathPrefix('not a url')).toBeNull();
   });
 });

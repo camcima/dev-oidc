@@ -21,11 +21,17 @@ export function isLoopbackOrigin(origin: string): boolean {
 }
 
 function originOf(value: string): string | null {
+  let origin: string;
   try {
-    return new URL(value).origin;
+    origin = new URL(value).origin;
   } catch {
     return null;
   }
+  // Non-HTTP schemes (custom-scheme redirect URIs, a scheme-less value like
+  // `localhost:8095`) have an opaque origin that serialises as "null". That
+  // is also the Origin header sent by sandboxed iframes and file:// pages, so
+  // allowlisting it would open CORS to any of them.
+  return origin === 'null' ? null : origin;
 }
 
 /**

@@ -15,18 +15,26 @@ export function expandTildePath(input: string): string {
 
 /** Cache location for auto-provisioned mkcert leaf certificates. */
 export function defaultCertCacheDir(): string {
-  const xdg = process.env.XDG_CACHE_HOME;
-  const root = xdg && xdg.trim().length > 0 ? xdg : path.join(os.homedir(), '.cache');
+  // The XDG spec says a relative value must be ignored. Honouring it would
+  // write TLS private keys under whatever directory dev-oidc was started in.
+  const xdg = process.env.XDG_CACHE_HOME?.trim();
+  const root = xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.cache');
   return path.join(root, 'dev-oidc', 'certs');
+}
+
+// URL hostnames keep IPv6 addresses in brackets (`[::1]`), but mkcert only
+// accepts the bare address as a SAN.
+function stripIpv6Brackets(host: string): string {
+  return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
 }
 
 /** SAN list used when TLS is enabled without explicit hostnames. */
 export function defaultTlsHostnames(host: string, publicUrl?: string): string[] {
-  const set = new Set<string>([host, 'localhost']);
+  const set = new Set<string>([stripIpv6Brackets(host), 'localhost']);
   if (publicUrl) {
     try {
       const url = new URL(publicUrl);
-      if (url.hostname) set.add(url.hostname);
+      if (url.hostname) set.add(stripIpv6Brackets(url.hostname));
     } catch {
       // An unparseable publicUrl is reported elsewhere; ignore it here.
     }
