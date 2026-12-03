@@ -1,0 +1,18 @@
+CHANGELOG.md
+  h_2468ad78f29ad1 7-25
+package-lock.json
+  h_2468ad78f29ad1 3,9
+package.json
+  h_2468ad78f29ad1 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d08b55a7362c611f0a863eae93ec5f8ff03fade",
+  "prompts": {},
+  "humans": {
+    "h_2468ad78f29ad1": {
+      "author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
