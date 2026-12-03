@@ -9,6 +9,9 @@ import {
   type ResponseMode,
 } from '@/oidc/response-mode.js';
 
+/** RFC 7636 4.2: BASE64URL(SHA256(verifier)) without padding is 43 characters. */
+const S256_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+
 export interface AuthorizeDeps {
   getTenant: (req: FastifyRequest) => ActiveTenantState;
   pathPrefix?: string;
@@ -153,9 +156,17 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
       return fail('unsupported_response_type', 'only the authorization code flow is supported');
     }
 
-    if (query.code_challenge) {
+    // Presence, not truthiness: an empty challenge is a malformed one, not an
+    // absent one. Stored as-is it yields a code no verifier can redeem.
+    if (query.code_challenge !== undefined) {
       if (query.code_challenge_method !== 'S256') {
         return fail('invalid_request', 'code_challenge_method must be S256');
+      }
+      if (!S256_CHALLENGE.test(query.code_challenge)) {
+        return fail(
+          'invalid_request',
+          'code_challenge must be the 43-character base64url SHA-256 of the code_verifier',
+        );
       }
     } else if (pkceRequired(client)) {
       return fail('invalid_request', 'code_challenge is required for this client');
@@ -208,6 +219,14 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
     return reply.code(200).type('text/html; charset=utf-8').send(html);
   };
 
-  app.get(`${prefix}/authorize`, (request, reply) => handle(request, reply, request.query));
-  app.post(`${prefix}/authorize`, (request, reply) => handle(request, reply, request.body));
+  // A browser navigates here; no script needs to read the response. CORS on
+  // it let an allowed origin's script read the login page, and from there
+  // drive /authorize/complete without the user.
+  const navigation = { config: { cors: false } };
+  app.get(`${prefix}/authorize`, navigation, (request, reply) =>
+    handle(request, reply, request.query),
+  );
+  app.post(`${prefix}/authorize`, navigation, (request, reply) =>
+    handle(request, reply, request.body),
+  );
 }

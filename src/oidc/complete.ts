@@ -10,7 +10,10 @@ export interface CompleteDeps {
 
 export function registerComplete(app: FastifyInstance, deps: CompleteDeps): void {
   const prefix = deps.pathPrefix ?? '';
-  app.post(`${prefix}/authorize/complete`, async (request, reply) => {
+  // The form on the login page posts here, and with response_mode=form_post
+  // the response body carries the authorization code. No CORS: a script on an
+  // allowed origin could otherwise read the code and mint tokens unattended.
+  app.post(`${prefix}/authorize/complete`, { config: { cors: false } }, async (request, reply) => {
     const tenant = deps.getTenant(request);
     const read = readParams(request.body, ['pendingAuthId', 'profileId']);
     if (!read.ok) {

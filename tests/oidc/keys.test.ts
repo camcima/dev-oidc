@@ -232,6 +232,45 @@ describe('key file integrity', () => {
     ).rejects.toThrow(/publicJwk.*does not match/i);
   });
 
+  // The key file is meant to be written by dev-oidc, but nothing stops a
+  // hand-edited file. JWKS is public, so it may only ever carry public members.
+  it.each(['RS256', 'ES256'] as const)(
+    'publishes only public members even when the file puts private ones in publicJwk (%s)',
+    async (alg) => {
+      const dir = makeTmpDir('dev-oidc-keys-leak-');
+      const filePath = path.join(dir, 'key.json');
+      const config = { kid: 'k1', alg, source: `file:${filePath}` };
+      await createKeyMaterial(config, { configDir: dir });
+      const persisted = JSON.parse(readFileSync(filePath, 'utf8'));
+      persisted.publicJwk = { ...persisted.privateJwk, kid: 'k1', use: 'sig', alg };
+      writeFileSync(filePath, JSON.stringify(persisted));
+
+      const { publicJwk } = await createKeyMaterial(config, { configDir: dir });
+
+      const expected =
+        alg === 'RS256'
+          ? ['alg', 'e', 'kid', 'kty', 'n', 'use']
+          : ['alg', 'crv', 'kid', 'kty', 'use', 'x', 'y'];
+      expect(Object.keys(publicJwk).sort()).toEqual(expected);
+    },
+  );
+
+  it('rejects a key file whose privateJwk holds no private key material', async () => {
+    const dir = makeTmpDir('dev-oidc-keys-nopriv-');
+    const filePath = path.join(dir, 'key.json');
+    const config = { kid: 'k1', alg: 'RS256' as const, source: `file:${filePath}` };
+    await createKeyMaterial(config, { configDir: dir });
+    const persisted = JSON.parse(readFileSync(filePath, 'utf8'));
+    persisted.privateJwk = { ...persisted.publicJwk };
+    writeFileSync(filePath, JSON.stringify(persisted));
+
+    // Otherwise the first /token call fails with a 500 instead of startup
+    // failing with a message that names the file.
+    await expect(createKeyMaterial(config, { configDir: dir })).rejects.toThrow(
+      new RegExp(`${filePath}.*no private key`),
+    );
+  });
+
   it('leaves no temp files behind after saving', async () => {
     const dir = makeTmpDir('dev-oidc-keys-tmp-');
     const filePath = path.join(dir, 'key.json');

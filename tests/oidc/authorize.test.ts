@@ -53,7 +53,7 @@ const validParams = new URLSearchParams({
   scope: 'openid profile email',
   state: 's1',
   nonce: 'n1',
-  code_challenge: 'abc',
+  code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   code_challenge_method: 'S256',
 });
 
@@ -127,7 +127,7 @@ describe('GET /authorize', () => {
     const id = match![1]!;
     const rec = pending.consume(id);
     expect(rec?.clientId).toBe('my-app');
-    expect(rec?.codeChallenge).toBe('abc');
+    expect(rec?.codeChallenge).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
     expect(rec?.state).toBe('s1');
     await app.close();
   });

@@ -7,6 +7,8 @@ import { registerAuthorize } from '@/oidc/authorize.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 
 const REDIRECT_URI = 'http://localhost:5173/auth/callback';
+// An S256 challenge is the base64url SHA-256 of the verifier: 43 characters.
+const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
 function client(overrides: Partial<Client> = {}): Client {
   return {
@@ -55,7 +57,7 @@ function params(overrides: Record<string, string | null> = {}): string {
     response_type: 'code',
     scope: 'openid',
     state: 'st-1',
-    code_challenge: 'abc',
+    code_challenge: CHALLENGE,
     code_challenge_method: 'S256',
   };
   for (const [key, value] of Object.entries(overrides)) {
@@ -191,7 +193,7 @@ describe('PKCE requirement follows client type', () => {
 
     expect(res.statusCode).toBe(200);
     const id = res.payload.match(/name="pendingAuthId"[^>]*value="([^"]+)"/)![1]!;
-    expect(pending.consume(id)?.codeChallenge).toBe('abc');
+    expect(pending.consume(id)?.codeChallenge).toBe(CHALLENGE);
     await app.close();
   });
 
@@ -205,6 +207,28 @@ describe('PKCE requirement follows client type', () => {
     );
     await app.close();
   });
+
+  // A challenge that cannot be the output of S256 yields a code no verifier
+  // can ever redeem, and the token endpoint burns it on the first attempt.
+  // That used to slip through for clients not obliged to send PKCE.
+  it.each([
+    ['empty', ''],
+    ['too short', 'abc'],
+    ['too long', `${CHALLENGE}A`],
+    ['outside base64url', `${CHALLENGE.slice(0, 42)}=`],
+  ])(
+    'rejects a code_challenge that is %s from a confidential client',
+    async (_label, challenge) => {
+      const { app } = buildApp([client({ clientSecret: 's3cret' })]);
+      const res = await authorize(app, params({ code_challenge: challenge }));
+
+      expect(res.statusCode).toBe(302);
+      const location = new URL(res.headers.location as string);
+      expect(location.searchParams.get('error')).toBe('invalid_request');
+      expect(location.searchParams.get('error_description')).toContain('code_challenge');
+      await app.close();
+    },
+  );
 
   it('honours an explicit requirePkce:false on a public client', async () => {
     const { app } = buildApp([client({ requirePkce: false })]);
