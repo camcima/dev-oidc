@@ -577,9 +577,9 @@ Contributions welcome. See [CONTRIBUTING.md](https://github.com/camcima/dev-oidc
 
 ## Releasing
 
-dev-oidc ships to two registries: **npm** (the `dev-oidc` package) and **GHCR** (`ghcr.io/camcima/dev-oidc`). Each registry has its own publish path, so you can release to either or both.
+dev-oidc ships to two registries: **npm** (the `dev-oidc` package) and **GHCR** (`ghcr.io/camcima/dev-oidc`). `npm run release` publishes to both: it publishes to npm itself, and the tag it pushes starts the image build.
 
-### npm only (release-it, local)
+### npm (release-it, local)
 
 ```bash
 npm run release
@@ -591,28 +591,19 @@ For the current alpha line use `npm run release:alpha`. Use `npm run release:dry
 
 > **Don't bump the version inside feature PRs** — let `release-it` own the bump. If the version in `package.json` is already bumped before you release (e.g. it was bumped in a merged PR), `npm run release` would try to bump again. In that case publish the already-committed version with `npm run release -- --no-increment --no-git.commit --ci`, which keeps the current version, skips the (empty) release commit, and still builds, publishes, tags, pushes, and creates the GitHub Release.
 
-### Docker only (GitHub Actions, GHCR)
+### Docker (GitHub Actions, GHCR)
+
+Pushing a `v*` tag starts the `release-docker.yml` workflow, so `npm run release` already publishes the image: it builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:${version}`. A stable version also moves `:latest`; a prerelease (any version with a `-`, such as `0.10.0-alpha.1`) never does.
+
+To re-publish a tag that already exists on origin, run the workflow by hand:
 
 ```bash
-npm run release:docker
-```
-
-This triggers the `release-docker.yml` workflow on GitHub Actions for the version currently in `package.json`. The workflow checks out the `v${version}` tag (which must already exist on origin), builds a multi-arch image (`linux/amd64`, `linux/arm64`), and pushes to `ghcr.io/camcima/dev-oidc:${version}` and `:latest`.
-
-To backfill or re-publish a specific tag, dispatch the workflow directly:
-
-```bash
-gh workflow run release-docker.yml -f tag=v0.1.0           # also tags :latest
+npm run release:docker                                      # the version in package.json
+gh workflow run release-docker.yml -f tag=v0.1.0            # a specific tag; also moves :latest
 gh workflow run release-docker.yml -f tag=v0.1.0 -f latest=false
 ```
 
-### npm + Docker
-
-```bash
-npm run release:all
-```
-
-Runs `npm run release` first (npm publish + tag push), then `npm run release:docker` (GitHub Actions multi-arch build + GHCR push) using the freshly-bumped version.
+Don't run it right after `npm run release`: the tag push has already started the same build. `npm run release:all` does exactly that and builds the image twice.
 
 ## Changelog
 
