@@ -1,0 +1,39 @@
+src/hub/watcher.ts
+  s_67f1d39759a59b::t_6d3c3d73116021 26-28,34-40,54
+src/hub/loader.ts
+  s_67f1d39759a59b::t_324325c66304d1 85-89
+  s_67f1d39759a59b::t_6d3c3d73116021 2,21-35,41,43-45,103,107,110-112,114,119-129,142-152
+tests/server/watcher-leak.test.ts
+  s_67f1d39759a59b::t_ba1344254c977f 1-4,6-12,14-58
+  s_67f1d39759a59b::t_a2c1ca93aba249 5,13
+src/server.ts
+  s_67f1d39759a59b::t_324325c66304d1 98-125,127,129,131-132,136,139-167
+src/config/watcher.ts
+  s_67f1d39759a59b::t_6d3c3d73116021 23-25,32-37,51
+tests/hub/watcher-close.test.ts
+  s_67f1d39759a59b::t_4e3b26fe57d017 1-54
+tests/hub/watcher.test.ts
+  s_67f1d39759a59b::t_23c79b611d783d 1-2,4-5,68-114
+  s_67f1d39759a59b::t_8b36a9ed860105 115-117
+tests/config/watcher-close.test.ts
+  s_67f1d39759a59b::t_95dd32dac5f45a 1-48
+tests/hub/loader.test.ts
+  s_67f1d39759a59b::t_324325c66304d1 246-248
+  s_67f1d39759a59b::t_8059694ea1ab21 4,68-85,218-245,249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b94fccb8d4b58fa582c043f3f31e8de6bc74a4bd",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
