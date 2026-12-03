@@ -129,3 +129,48 @@ describe('CORS helpers tolerate malformed input', () => {
     expect([...origins].sort()).toEqual(['http://a.test:1', 'http://b.test:2']);
   });
 });
+
+// /authorize and /authorize/complete are pages a browser navigates to, never
+// endpoints a script needs to read. With response_mode=form_post the complete
+// step returns the authorization code in its body, so CORS on it let any
+// allowed origin's script mint tokens with no user interaction.
+describe('CORS stays off the navigation endpoints', () => {
+  async function allowOriginHeader(method: 'GET' | 'POST', url: string, payload?: string) {
+    const server = await createDevOidcServer({ config: config(), issuer: 'http://localhost:8095' });
+    try {
+      const res = await server.app.inject({
+        method,
+        url,
+        headers: {
+          origin: 'http://localhost:5173',
+          ...(payload !== undefined && { 'content-type': 'application/x-www-form-urlencoded' }),
+        },
+        ...(payload !== undefined && { payload }),
+      });
+      return res.headers['access-control-allow-origin'];
+    } finally {
+      await server.close();
+    }
+  }
+
+  it('sends no Access-Control-Allow-Origin on GET /authorize', async () => {
+    const query = new URLSearchParams({
+      client_id: 'my-app',
+      redirect_uri: 'http://app.test:4000/cb',
+      response_type: 'code',
+      scope: 'openid',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+    });
+    expect(await allowOriginHeader('GET', `/authorize?${query.toString()}`)).toBeUndefined();
+  });
+
+  it('sends no Access-Control-Allow-Origin on POST /authorize/complete', async () => {
+    const payload = 'pendingAuthId=x&profileId=y';
+    expect(await allowOriginHeader('POST', '/authorize/complete', payload)).toBeUndefined();
+  });
+
+  it('keeps CORS on the token endpoint, which SPAs call from script', async () => {
+    expect(await allowOriginHeader('POST', '/token', 'grant_type=x')).toBe('http://localhost:5173');
+  });
+});

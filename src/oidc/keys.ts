@@ -146,7 +146,21 @@ async function loadKeyFromFile(
   }
 
   const privateKey = (await jose.importJWK(parsed.privateJwk, configAlg)) as jose.CryptoKey;
-  const publicJwk: jose.JWK = { ...parsed.publicJwk, alg: configAlg };
+  if (privateKey.type !== 'private') {
+    throw new Error(
+      `dev-oidc: signing key at ${filePath} has a privateJwk with no private key material, ` +
+        `so it cannot sign tokens. Delete the file to regenerate.`,
+    );
+  }
+  // JWKS is public, so publish only the public members, whatever else the
+  // file carries. Spreading the persisted publicJwk would publish a private
+  // exponent that a hand-edited file put there.
+  const publicJwk: jose.JWK = { kty: privateKty, kid, use: 'sig', alg: configAlg };
+  for (const field of components) {
+    (publicJwk as Record<string, unknown>)[field] = (
+      parsed.publicJwk as unknown as Record<string, unknown>
+    )[field];
+  }
   const publicKey = (await jose.importJWK(publicJwk, configAlg)) as jose.CryptoKey;
   return { kid, alg: configAlg, privateKey, publicKey, publicJwk };
 }
