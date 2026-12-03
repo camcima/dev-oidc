@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0](https://github.com/camcima/dev-oidc/compare/v0.9.0...v0.10.0) (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* **admin:** a server listening on a non-loopback address (for
+  example `--host 0.0.0.0` or `"host": "0.0.0.0"` in hub.json, outside the
+  Docker image) now answers 403 to admin requests from other machines. Set
+  DEV_OIDC_ADMIN_ALLOW_REMOTE=1 to restore remote admin access.
+
+### Bug Fixes
+
+* **admin:** reject unknown profile fields and alias config paths ([423d3b3](https://github.com/camcima/dev-oidc/commit/423d3b359333ebe62807144574ae3c1161aa2189))
+* **admin:** serve admin routes only to loopback clients by default ([7342c2f](https://github.com/camcima/dev-oidc/commit/7342c2f885b8ac4b03fd88248b22eb1efb6f5459))
+* **cli:** validate startup inputs and paths from the environment ([7d26601](https://github.com/camcima/dev-oidc/commit/7d26601c38094c5b0be6a69b898343c4dfd5d407))
+* **config:** let the admin UI edit a bind-mounted config in Docker ([6c07979](https://github.com/camcima/dev-oidc/commit/6c07979eda31b208c4db4e70fabed692f2c54adb))
+* **hub:** harden hub reloads, lock retries and watcher shutdown ([1877569](https://github.com/camcima/dev-oidc/commit/1877569aa0197754bcf38fdc5dd6102794681c36))
+* **oidc:** tighten CORS, PKCE, logout and key-file validation ([de4f073](https://github.com/camcima/dev-oidc/commit/de4f073cba4f2b46cc12229c35c41b6fd6bb48ee))
+* warn about reloads and settings that cannot take effect ([65697a5](https://github.com/camcima/dev-oidc/commit/65697a582c5ccb60b5611d2dae8617be427e5830))
+
 ## [0.9.0](https://github.com/camcima/dev-oidc/compare/v0.8.0...v0.9.0) (2026-11-25)
 
 ### Features
