@@ -164,7 +164,7 @@ docker run --rm -p 8095:8095 \
   ghcr.io/camcima/dev-oidc:0.4.1
 ```
 
-- `/config/config.json` — your config file (see [Config reference](#config-reference)).
+- `/config/config.json` — your config file (see [Config reference](#config-reference)). With `:ro`, the admin UI can show profiles but every edit answers `503 config_not_writable`. To edit profiles from the admin UI, drop `:ro`; the container's `node` user (uid 1000) needs write access to the file. The admin API has no login, so a writable mount is another reason to publish the port on loopback only (`-p 127.0.0.1:8095:8095`).
 - `/data` — optional persistent volume for the signing key (see [Signing-key persistence](#signing-key-persistence)).
 
 The image listens on port `8095` inside the container. If you map it to a different host port (e.g. `-p 9000:8095`), pass `-e DEV_OIDC_PUBLIC_URL=http://localhost:9000` so the issuer dev-oidc advertises in discovery matches the URL relying parties actually call. The image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` only fits the `8095:8095` mapping.
@@ -468,7 +468,7 @@ CORS allows loopback origins (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`
 Visit `http://localhost:8095/admin` to:
 
 - View all configured profiles.
-- Add, edit, or delete profiles, including the optional **Description** shown on the login card (it is never sent in tokens). Leaving it blank removes it. Each change is applied to the config file as it currently is on disk and written atomically, so an edit you saved a moment earlier is kept. If the file does not validate at that moment, the admin API answers `409 config_invalid` and leaves it untouched.
+- Add, edit, or delete profiles, including the optional **Description** shown on the login card (it is never sent in tokens). Leaving it blank removes it. Each change is applied to the config file as it currently is on disk, so an edit you saved a moment earlier is kept. The file is replaced atomically when its directory is writable; a bind-mounted file (the Docker setup) is rewritten in place instead. If the file does not validate at that moment, the admin API answers `409 config_invalid` and leaves it untouched. If it cannot be written at all (for example a `:ro` mount), the API answers `503 config_not_writable` and names the file.
 - View the full raw config.
 
 The admin UI subscribes to a Server-Sent Events stream at `/admin/events`. When the JSON config file is edited externally (by another tool, another human, or a coding agent), a "Config changed on disk" banner appears so you can reload.
@@ -541,7 +541,7 @@ Node binds IPv4-only when `host: "0.0.0.0"` but `localhost` can resolve to IPv6 
 The `redirect_uri` query param must exactly match one of `clients[].redirectUris[]` — no trailing slash tolerance, no path normalization.
 
 **Config edits in the mounted file don't reload:**
-Bind-mount file watching is unreliable on Docker Desktop for macOS/WSL2. `docker compose restart dev-oidc` after editing the config file is the simplest workaround; the admin UI (which writes via a Docker-internal path) doesn't hit this issue.
+Bind-mount file watching is unreliable on Docker Desktop for macOS/WSL2. `docker compose restart dev-oidc` after editing the config file is the simplest workaround. Edits made through the admin UI apply immediately, because the server reloads its own writes without waiting for the watcher; they need a mount without `:ro` (see [Run mode 2](#run-mode-2--docker-recommended-for-teams)).
 
 ---
 

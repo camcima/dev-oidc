@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { loadConfig } from '@/config/loader.js';
 import { withConfigLock } from '@/config/mutex.js';
-import { writeConfigFile } from '@/config/writer.js';
+import { ConfigNotWritableError, writeConfigFile } from '@/config/writer.js';
 import { profileDescription, type Config, type Profile } from '@/config/schema.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import { httpUrl } from '@/shared/url-schema.js';
@@ -136,7 +136,12 @@ async function withFreshConfig(
         }`,
       });
     }
-    return fn(current);
+    try {
+      return await fn(current);
+    } catch (err) {
+      if (!(err instanceof ConfigNotWritableError)) throw err;
+      return reply.code(503).send({ error: 'config_not_writable', error_description: err.message });
+    }
   });
 }
 

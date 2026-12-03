@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -98,6 +98,28 @@ describe('admin profile mutations build on the file, not the runtime snapshot', 
     expect(res.statusCode).toBe(409);
     await app.close();
   });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'answers 503 config_not_writable naming the file when it cannot be written',
+    async () => {
+      const { app, runtime, file } = setup();
+      const before = readFileSync(file, 'utf8');
+      chmodSync(file, 0o444);
+      chmodSync(path.dirname(file), 0o555);
+      try {
+        const res = await app.inject({ method: 'POST', url: '/admin/api/profiles', payload: bob });
+        expect(res.statusCode).toBe(503);
+        const body = res.json() as { error: string; error_description: string };
+        expect(body.error).toBe('config_not_writable');
+        expect(body.error_description).toContain(file);
+        expect(readFileSync(file, 'utf8')).toBe(before);
+        expect(runtime.get().profiles.map((p) => p.id)).toEqual(['alice']);
+      } finally {
+        chmodSync(path.dirname(file), 0o755);
+        await app.close();
+      }
+    },
+  );
 
   it('refuses to overwrite an invalid file and leaves it untouched', async () => {
     const { app, file } = setup();
