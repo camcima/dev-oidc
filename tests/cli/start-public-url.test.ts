@@ -119,3 +119,33 @@ describe('CLI DEV_OIDC_PUBLIC_URL fallback', () => {
     vi.doUnmock('@/cli/legacy.js');
   });
 });
+
+describe('CLI public URL validation', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('rejects a --public-url without a scheme', async () => {
+    // `localhost:8095` parses as a URL with the scheme "localhost:" and an
+    // opaque origin, so it would silently produce a broken issuer.
+    const cfg = tmpProjectConfig();
+    const { exitCode, stderr } = await runCli([
+      'start',
+      '--config',
+      cfg,
+      '--public-url',
+      'localhost:8095',
+    ]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain('--public-url');
+    expect(stderr).toContain('http or https');
+  });
+
+  it('rejects an invalid DEV_OIDC_PUBLIC_URL and names the env var', async () => {
+    vi.stubEnv('DEV_OIDC_PUBLIC_URL', 'localhost:8095');
+    const cfg = tmpProjectConfig();
+    const { exitCode, stderr } = await runCli(['start', '--config', cfg]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain('DEV_OIDC_PUBLIC_URL');
+  });
+});

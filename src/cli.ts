@@ -5,6 +5,7 @@ import { runList, runRegister, runUnregister } from '@/cli/hub-commands.js';
 import { defaultHubConfigPath } from '@/hub/loader.js';
 import { createLogger } from '@/logger.js';
 import { TlsConfigurationError } from '@/server/tls-loader.js';
+import { httpUrl } from '@/shared/url-schema.js';
 
 const HELP = [
   'dev-oidc — a minimal OIDC provider for local development',
@@ -130,10 +131,23 @@ async function runStart(
     // --public-url has the highest priority. Fall back to DEV_OIDC_PUBLIC_URL
     // so the published Docker image (which sets that env var to a sane
     // default) can boot with `--host 0.0.0.0` without an explicit flag.
+    const publicUrlSource =
+      typeof values['public-url'] === 'string' ? '--public-url' : 'DEV_OIDC_PUBLIC_URL';
     const publicUrl =
       typeof values['public-url'] === 'string'
         ? values['public-url']
         : process.env.DEV_OIDC_PUBLIC_URL?.trim() || undefined;
+    // Hold the legacy value to the same rules as hub.json's server.publicUrl.
+    // Without this, a scheme-less value like `localhost:8095` parses as a URL
+    // with an opaque origin and silently yields an issuer nobody can reach.
+    if (publicUrl !== undefined) {
+      const parsed = httpUrl({ allowQuery: false }).safeParse(publicUrl);
+      if (!parsed.success) {
+        const reasons = parsed.error.issues.map((issue) => issue.message).join('; ');
+        process.stderr.write(`dev-oidc: ${publicUrlSource} ${reasons} (got "${publicUrl}")\n`);
+        process.exit(2);
+      }
+    }
     // Port 0 would bind an ephemeral port while the issuer still advertised
     // ":0", so relying parties could never reach it. Reject rather than
     // silently publish an unusable issuer.
@@ -215,7 +229,6 @@ function setupShutdown(close: () => Promise<void>, logger: ReturnType<typeof cre
 }
 
 main().catch((err: unknown) => {
-  const logger = createLogger();
   if (err instanceof TlsConfigurationError) {
     process.stderr.write(`${err.message}\n`);
     process.exit(2);
@@ -223,6 +236,13 @@ main().catch((err: unknown) => {
   // `runStart` (legacy + hub) is the only path that can throw past `main()`
   // — register/unregister/list always return a CommandResult. Anything that
   // gets here is a server-startup failure.
-  logger.error({ err }, 'dev-oidc failed to start');
+  // Building the logger can itself fail; writing straight to stderr then
+  // keeps the original error visible instead of replacing it.
+  try {
+    createLogger().error({ err }, 'dev-oidc failed to start');
+  } catch {
+    const detail = err instanceof Error ? (err.stack ?? err.message) : String(err);
+    process.stderr.write(`dev-oidc failed to start: ${detail}\n`);
+  }
   process.exit(1);
 });

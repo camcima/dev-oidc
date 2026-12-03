@@ -1,6 +1,11 @@
 import { loadConfig } from '@/config/loader.js';
 import { createDevOidcServer, type DevOidcServer } from '@/server.js';
-import { formatHostPort, requirePublicUrlOrSafeHost, stripTrailingSlash } from '@/hub/issuer.js';
+import {
+  formatHostPort,
+  publicUrlPathPrefix,
+  requirePublicUrlOrSafeHost,
+  stripTrailingSlash,
+} from '@/hub/issuer.js';
 import { createLogger, type DevOidcLogger } from '@/logger.js';
 import { loadTlsMaterial, type TlsMaterial } from '@/server/tls-loader.js';
 import path from 'node:path';
@@ -25,6 +30,14 @@ export interface LegacyStartResult {
 export async function startLegacy(options: LegacyStartOptions): Promise<LegacyStartResult> {
   const logger = options.logger ?? createLogger();
   requirePublicUrlOrSafeHost({ host: options.host, publicUrl: options.publicUrl });
+  const pathPrefix = options.publicUrl ? publicUrlPathPrefix(options.publicUrl) : null;
+  if (pathPrefix !== null) {
+    logger.warn(
+      { publicUrl: options.publicUrl, path: pathPrefix },
+      'publicUrl has a path, but dev-oidc serves its routes at the root; the advertised ' +
+        'endpoints only work behind a reverse proxy that strips this prefix',
+    );
+  }
   const config = await loadConfig(options.configPath);
 
   let tlsMaterial: TlsMaterial | undefined;

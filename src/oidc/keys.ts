@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import * as jose from 'jose';
 import { z } from 'zod';
 import type { SigningKey } from '@/config/schema.js';
+import { expandTildePath } from '@/shared/paths.js';
 
 export type SigningAlg = 'RS256' | 'ES256';
 
@@ -29,7 +30,9 @@ export async function createKeyMaterial(
     return generateEphemeralKey(config.kid, config.alg);
   }
 
-  const rawPath = config.source.slice('file:'.length);
+  // Expand `~/` the same way TLS paths do; otherwise `file:~/key.json`
+  // creates a literal "~" directory next to the config file.
+  const rawPath = expandTildePath(config.source.slice('file:'.length));
   const configDir = options.configDir ?? process.cwd();
   const filePath = path.isAbsolute(rawPath) ? rawPath : path.resolve(configDir, rawPath);
   const existing = await loadKeyFromFile(filePath, config.kid, config.alg);

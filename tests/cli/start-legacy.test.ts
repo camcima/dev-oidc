@@ -2,8 +2,9 @@ import net from 'node:net';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startLegacy } from '@/cli/legacy.js';
+import { createLogger } from '@/logger.js';
 import { makeTmpDir } from '../shared/tmp-dir.js';
 
 // startLegacy is what `dev-oidc start --config` actually runs, but every test
@@ -67,6 +68,47 @@ describe('startLegacy', () => {
       const res = await fetch(`http://127.0.0.1:${port}/.well-known/openid-configuration`);
       const doc = (await res.json()) as Record<string, string>;
       expect(doc.issuer).toBe('https://idp.example.test:8443');
+    } finally {
+      await result.server.close();
+    }
+  });
+
+  it('warns when the publicUrl has a path prefix the server itself does not serve', async () => {
+    // Routes are mounted at the root, so `/idp/token` only works behind a
+    // proxy that strips the prefix. That setup is legitimate, so warn only.
+    const port = await freePort();
+    const logger = createLogger({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await startLegacy({
+      configPath: projectConfig(),
+      port,
+      host: '127.0.0.1',
+      publicUrl: 'https://idp.example.test/idp',
+      logger,
+    });
+    try {
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ publicUrl: 'https://idp.example.test/idp', path: '/idp' }),
+        expect.stringContaining('path'),
+      );
+    } finally {
+      await result.server.close();
+    }
+  });
+
+  it('does not warn for a publicUrl without a path', async () => {
+    const port = await freePort();
+    const logger = createLogger({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await startLegacy({
+      configPath: projectConfig(),
+      port,
+      host: '127.0.0.1',
+      publicUrl: 'https://idp.example.test/',
+      logger,
+    });
+    try {
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       await result.server.close();
     }

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createKeyMaterial } from '@/oidc/keys.js';
 import { makeTmpDir } from '../shared/tmp-dir.js';
 
@@ -280,5 +280,25 @@ describe('key file integrity', () => {
     );
     const leftovers = readdirSync(dir).filter((f) => f.includes('.tmp'));
     expect(leftovers).toEqual([]);
+  });
+});
+
+describe('createKeyMaterial (file-backed, home-relative path)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('expands a leading ~/ to the home directory instead of a literal "~" folder', async () => {
+    const home = makeTmpDir('dev-oidc-keys-home-');
+    const configDir = makeTmpDir('dev-oidc-keys-cfg-');
+    vi.stubEnv('HOME', home);
+
+    await createKeyMaterial(
+      { kid: 'tilde', alg: 'RS256', source: 'file:~/keys/dev-oidc.json' },
+      { configDir },
+    );
+
+    expect(existsSync(path.join(home, 'keys', 'dev-oidc.json'))).toBe(true);
+    expect(existsSync(path.join(configDir, '~'))).toBe(false);
   });
 });

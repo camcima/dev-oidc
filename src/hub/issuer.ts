@@ -9,6 +9,23 @@ export function computeIssuer(input: { publicUrl: string; slug: string }): strin
 }
 
 /**
+ * Returns the path of a publicUrl that is not served from the root, or null.
+ * dev-oidc mounts its routes at `/`, so an issuer like `https://host/idp`
+ * advertises endpoints (`/idp/token`) that only resolve behind a reverse
+ * proxy that strips the prefix. Proxy setups need this, so callers warn
+ * rather than reject.
+ */
+export function publicUrlPathPrefix(publicUrl: string): string | null {
+  let pathname: string;
+  try {
+    pathname = new URL(publicUrl).pathname;
+  } catch {
+    return null;
+  }
+  return pathname === '/' || pathname === '' ? null : pathname;
+}
+
+/**
  * True when listening on `host` binds every interface. A literal list missed
  * equivalent spellings: Node treats an empty host as "any", the resolver reads
  * inet_aton forms such as `0` or `0x0` as 0.0.0.0, and `::ffff:0.0.0.0` is the
