@@ -75,6 +75,43 @@ jobs:
           echo "smoke test failed — discovery never became reachable"
           docker logs dev-oidc-smoke || true
           exit 1
+      - name: Admin write smoke test (read-only mount answers 503)
+        # The boot container above mounts the config `:ro`, as the README
+        # does. An admin edit must fail legibly, not with a bare 500.
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o /tmp/ro-body.json -w '%{http_code}' \
+            -X POST http://127.0.0.1:8095/admin/api/profiles \
+            -H 'content-type: application/json' \
+            -d '{"id":"ci-smoke","displayName":"CI Smoke","email":"ci@example.com"}')
+          cat /tmp/ro-body.json; echo
+          test "$status" = 503
+          grep -q '"config_not_writable"' /tmp/ro-body.json
+      - name: Admin write smoke test (writable single-file mount)
+        # A single-file bind mount is a mount point, so the temp-file +
+        # rename write fails with EBUSY there. The writer must fall back to
+        # rewriting the file in place, and the edit must land on the host.
+        run: |
+          set -euo pipefail
+          docker rm -f dev-oidc-smoke
+          cfg="$RUNNER_TEMP/config.json"
+          cp examples/config.json "$cfg"
+          chmod 666 "$cfg"
+          docker run -d --name dev-oidc-smoke \
+            -p 8095:8095 \
+            -v "$cfg:/config/config.json" \
+            dev-oidc:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8095/.well-known/openid-configuration >/dev/null && break
+            sleep 1
+          done
+          status=$(curl -sS -o /tmp/rw-body.json -w '%{http_code}' \
+            -X POST http://127.0.0.1:8095/admin/api/profiles \
+            -H 'content-type: application/json' \
+            -d '{"id":"ci-smoke","displayName":"CI Smoke","email":"ci@example.com"}')
+          cat /tmp/rw-body.json; echo
+          if [ "$status" != 201 ]; then docker logs dev-oidc-smoke || true; exit 1; fi
+          grep -q '"ci-smoke"' "$cfg"
       - name: Tear down smoke container
         if: always()
         run: docker rm -f dev-oidc-smoke || true

@@ -53,7 +53,9 @@ COPY --from=builder /app/dist ./dist
 # `node` so anonymous/named volumes mounted here are owned by the runtime
 # user. Without this, mounting an empty volume at /data leaves it
 # root-owned and the node process cannot write the signing key.
-RUN mkdir -p /data && chown -R node:node /app /data
+# /config is created here too, so a single-file mount at
+# /config/config.json does not leave Docker to create the directory as root.
+RUN mkdir -p /data /config && chown -R node:node /app /data /config
 USER node
 
 EXPOSE 8095
