@@ -35,6 +35,8 @@ export interface HubServer {
   app: FastifyInstance;
   registry: TenantRegistry;
   hubConfig: HubConfig;
+  /** The publicUrl in effect: hub.json's, or the TLS-aware default. */
+  publicUrl: string;
   close: () => Promise<void>;
 }
 
@@ -132,179 +134,190 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
   }
 
   const registry = createTenantRegistry({ publicUrl, logger });
-  await registry.reconcile(hubConfig.tenants);
+  // Tenant watchers start in reconcile and the hub.json watcher right after,
+  // so a later failure (invalid TLS material, for one) must stop them, or
+  // they keep the process alive with nothing to serve.
+  let watcher: HubConfigWatcher | null = null;
+  try {
+    await registry.reconcile(hubConfig.tenants);
 
-  const watcher: HubConfigWatcher = await watchHubConfig(options.hubConfigPath, {
-    onReload: (cfg) => {
-      // None of the `server.*` keys (host, port, publicUrl, tls) take effect
-      // without a process restart. Surface every change so an operator who
-      // tweaks them doesn't think hot-reload picked it up.
-      if (JSON.stringify(cfg.server) !== JSON.stringify(hubConfig.server)) {
-        logger.warn(
-          { from: hubConfig.server, to: cfg.server },
-          'server config changed; restart required for changes to take effect',
-        );
-      }
-      registry
-        .reconcile(cfg.tenants)
-        .catch((err: unknown) => logger.warn({ err }, 'reconcile failed'));
-    },
-    onError: (err) => logger.warn({ err }, 'hub config reload failed'),
-  });
-
-  const app = await createBaseApp({
-    logger,
-    listenHost: hubConfig.server.host,
-    listenPort: hubConfig.server.port,
-    publicUrl: configPublicUrl,
-    tls: tlsMaterial,
-    corsOrigins: () =>
-      configuredOrigins(
+    watcher = await watchHubConfig(options.hubConfigPath, {
+      onReload: (cfg) => {
+        // None of the `server.*` keys (host, port, publicUrl, tls) take effect
+        // without a process restart. Surface every change so an operator who
+        // tweaks them doesn't think hot-reload picked it up.
+        if (JSON.stringify(cfg.server) !== JSON.stringify(hubConfig.server)) {
+          logger.warn(
+            { from: hubConfig.server, to: cfg.server },
+            'server config changed; restart required for changes to take effect',
+          );
+        }
         registry
-          .list()
-          .filter((t) => t.status === 'active')
-          .map((t) => t.runtime.get()),
-        publicUrl,
-      ),
-  });
+          .reconcile(cfg.tenants)
+          .catch((err: unknown) => logger.warn({ err }, 'reconcile failed'));
+      },
+      onError: (err) => logger.warn({ err }, 'hub config reload failed'),
+    });
 
-  const getTenant = (req: FastifyRequest): ActiveTenantState => {
-    return (req as FastifyRequest & { tenant: ActiveTenantState }).tenant;
-  };
+    const app = await createBaseApp({
+      logger,
+      listenHost: hubConfig.server.host,
+      listenPort: hubConfig.server.port,
+      publicUrl: configPublicUrl,
+      tls: tlsMaterial,
+      corsOrigins: () =>
+        configuredOrigins(
+          registry
+            .list()
+            .filter((t) => t.status === 'active')
+            .map((t) => t.runtime.get()),
+          publicUrl,
+        ),
+    });
 
-  const tenantPreHandler = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const slug = (req.params as { slug?: string }).slug;
-    if (!slug) {
-      void reply.code(404).send({ error: 'not_found' });
-      return;
-    }
-    const result = resolveTenant(registry, slug);
-    if (result.kind === 'not-found') {
-      void reply.code(404).send({ error: 'not_found' });
-      return;
-    }
-    if (result.kind === 'error') {
-      // The error itself names files on the developer's machine. These routes
-      // skip the admin guard, so it stays in the log and the admin dashboard.
-      void reply.code(503).send({
-        error: 'service_unavailable',
-        error_description: `tenant "${slug}" failed to load; see the dev-oidc log or the admin dashboard`,
-      });
-      return;
-    }
-    (req as FastifyRequest & { tenant: ActiveTenantState }).tenant = result.tenant;
-  };
+    const getTenant = (req: FastifyRequest): ActiveTenantState => {
+      return (req as FastifyRequest & { tenant: ActiveTenantState }).tenant;
+    };
 
-  // Register all slug-scoped routes inside a Fastify scope so the
-  // pre-handler applies only to these routes, not to the root '/'.
-  await app.register(
-    async (scope) => {
-      scope.addHook('preHandler', tenantPreHandler);
+    const tenantPreHandler = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+      const slug = (req.params as { slug?: string }).slug;
+      if (!slug) {
+        void reply.code(404).send({ error: 'not_found' });
+        return;
+      }
+      const result = resolveTenant(registry, slug);
+      if (result.kind === 'not-found') {
+        void reply.code(404).send({ error: 'not_found' });
+        return;
+      }
+      if (result.kind === 'error') {
+        // The error itself names files on the developer's machine. These routes
+        // skip the admin guard, so it stays in the log and the admin dashboard.
+        void reply.code(503).send({
+          error: 'service_unavailable',
+          error_description: `tenant "${slug}" failed to load; see the dev-oidc log or the admin dashboard`,
+        });
+        return;
+      }
+      (req as FastifyRequest & { tenant: ActiveTenantState }).tenant = result.tenant;
+    };
 
-      scope.get('/:slug/.well-known/openid-configuration', async (req) =>
-        buildTenantDiscovery(getTenant(req)),
-      );
+    // Register all slug-scoped routes inside a Fastify scope so the
+    // pre-handler applies only to these routes, not to the root '/'.
+    await app.register(
+      async (scope) => {
+        scope.addHook('preHandler', tenantPreHandler);
 
-      scope.get('/:slug/.well-known/jwks.json', async (req) => getTenant(req).jwks);
+        scope.get('/:slug/.well-known/openid-configuration', async (req) =>
+          buildTenantDiscovery(getTenant(req)),
+        );
 
-      registerAuthorize(scope, {
-        getTenant,
-        pathPrefix: '/:slug',
-        adminPath: (slug) => `/admin/${slug}`,
-      });
-      registerComplete(scope, { getTenant, pathPrefix: '/:slug' });
-      registerToken(scope, { getTenant, pathPrefix: '/:slug' });
-      registerLogout(scope, { getTenant, pathPrefix: '/:slug' });
-      registerUserInfo(scope, { getTenant, pathPrefix: '/:slug' });
-    },
-    { prefix: '' },
-  );
+        scope.get('/:slug/.well-known/jwks.json', async (req) => getTenant(req).jwks);
 
-  // Wire registry events → admin SSE emitter. Any of these registry events
-  // surfaces to dashboard clients as a single config-changed signal,
-  // prompting the dashboard to refetch.
-  const eventsEmitter = createEventsEmitter();
-  const forwardConfigChange = ({ slug }: { slug: string }): void =>
-    eventsEmitter.emit({ type: 'config-changed', slug });
-  registry.events.on('profilesChanged', forwardConfigChange);
-  registry.events.on('added', forwardConfigChange);
-  registry.events.on('removed', forwardConfigChange);
-  // statusChanged covers the two cases the others miss: a tenant replaced in
-  // place (same slug, new configPath) and one flipping between active and
-  // error. Without it the dashboard would keep showing stale rows.
-  registry.events.on('statusChanged', forwardConfigChange);
+        registerAuthorize(scope, {
+          getTenant,
+          pathPrefix: '/:slug',
+          adminPath: (slug) => `/admin/${slug}`,
+        });
+        registerComplete(scope, { getTenant, pathPrefix: '/:slug' });
+        registerToken(scope, { getTenant, pathPrefix: '/:slug' });
+        registerLogout(scope, { getTenant, pathPrefix: '/:slug' });
+        registerUserInfo(scope, { getTenant, pathPrefix: '/:slug' });
+      },
+      { prefix: '' },
+    );
 
-  // Admin dashboard.
-  app.get('/admin', async (_req, reply) => {
-    const tenants = registry.list().map(toDashboardTenant);
-    return reply
-      .code(200)
-      .type('text/html; charset=utf-8')
-      .send(renderHubDashboard({ publicUrl, tenants }));
-  });
+    // Wire registry events → admin SSE emitter. Any of these registry events
+    // surfaces to dashboard clients as a single config-changed signal,
+    // prompting the dashboard to refetch.
+    const eventsEmitter = createEventsEmitter();
+    const forwardConfigChange = ({ slug }: { slug: string }): void =>
+      eventsEmitter.emit({ type: 'config-changed', slug });
+    registry.events.on('profilesChanged', forwardConfigChange);
+    registry.events.on('added', forwardConfigChange);
+    registry.events.on('removed', forwardConfigChange);
+    // statusChanged covers the two cases the others miss: a tenant replaced in
+    // place (same slug, new configPath) and one flipping between active and
+    // error. Without it the dashboard would keep showing stale rows.
+    registry.events.on('statusChanged', forwardConfigChange);
 
-  // Tenant summary JSON endpoint.
-  app.get('/admin/api/tenants', async () => registry.list().map(toDashboardTenant));
+    // Admin dashboard.
+    app.get('/admin', async (_req, reply) => {
+      const tenants = registry.list().map(toDashboardTenant);
+      return reply
+        .code(200)
+        .type('text/html; charset=utf-8')
+        .send(renderHubDashboard({ publicUrl, tenants }));
+    });
 
-  // SSE events stream.
-  registerEventsRoute(app, { emitter: eventsEmitter });
+    // Tenant summary JSON endpoint.
+    app.get('/admin/api/tenants', async () => registry.list().map(toDashboardTenant));
 
-  // Per-tenant admin page.
-  app.get('/admin/:slug', async (req, reply) => {
-    const slug = (req.params as { slug: string }).slug;
-    const tenant = registry.get(slug);
-    if (!tenant) {
-      return reply.code(404).send({ error: 'not_found' });
-    }
-    if (tenant.status === 'error') {
-      const errorPage = renderToString(
-        html`<!doctype html>
-          <html>
-            <body>
-              <h1>Tenant "${slug}" error</h1>
-              <pre>${tenant.lastError}</pre>
-            </body>
-          </html>`,
-      );
-      return reply.code(503).type('text/html; charset=utf-8').send(errorPage);
-    }
-    return reply
-      .code(200)
-      .type('text/html; charset=utf-8')
-      .send(renderAdminPage({ config: tenant.runtime.get(), slug: tenant.slug }));
-  });
+    // SSE events stream.
+    registerEventsRoute(app, { emitter: eventsEmitter });
 
-  // Per-tenant profile CRUD under /admin/api/:slug/...
-  await app.register(
-    async (scope) => {
-      scope.addHook('preHandler', tenantPreHandler);
+    // Per-tenant admin page.
+    app.get('/admin/:slug', async (req, reply) => {
+      const slug = (req.params as { slug: string }).slug;
+      const tenant = registry.get(slug);
+      if (!tenant) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      if (tenant.status === 'error') {
+        const errorPage = renderToString(
+          html`<!doctype html>
+            <html>
+              <body>
+                <h1>Tenant "${slug}" error</h1>
+                <pre>${tenant.lastError}</pre>
+              </body>
+            </html>`,
+        );
+        return reply.code(503).type('text/html; charset=utf-8').send(errorPage);
+      }
+      return reply
+        .code(200)
+        .type('text/html; charset=utf-8')
+        .send(renderAdminPage({ config: tenant.runtime.get(), slug: tenant.slug }));
+    });
 
-      registerProfilesRoutes(scope, {
-        getTenant,
-        pathPrefix: '/admin/api/:slug',
-      });
-    },
-    { prefix: '' },
-  );
+    // Per-tenant profile CRUD under /admin/api/:slug/...
+    await app.register(
+      async (scope) => {
+        scope.addHook('preHandler', tenantPreHandler);
 
-  // Root landing page enumerating tenants.
-  app.get('/', async (_req, reply) => {
-    return reply
-      .code(200)
-      .type('text/html; charset=utf-8')
-      .send(renderHubLanding({ publicUrl, tenants: registry.list() }));
-  });
+        registerProfilesRoutes(scope, {
+          getTenant,
+          pathPrefix: '/admin/api/:slug',
+        });
+      },
+      { prefix: '' },
+    );
 
-  return {
-    app,
-    registry,
-    hubConfig,
-    close: async () => {
-      await watcher.close();
-      await registry.closeAll();
-      await app.close();
-    },
-  };
+    // Root landing page enumerating tenants.
+    app.get('/', async (_req, reply) => {
+      return reply
+        .code(200)
+        .type('text/html; charset=utf-8')
+        .send(renderHubLanding({ publicUrl, tenants: registry.list() }));
+    });
+
+    return {
+      app,
+      registry,
+      hubConfig,
+      publicUrl,
+      close: async () => {
+        await watcher?.close();
+        await registry.closeAll();
+        await app.close();
+      },
+    };
+  } catch (error) {
+    await watcher?.close();
+    await registry.closeAll();
+    throw error;
+  }
 }
 
 function renderHubLanding(input: { publicUrl: string; tenants: readonly TenantState[] }): string {

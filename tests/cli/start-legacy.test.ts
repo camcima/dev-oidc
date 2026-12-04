@@ -148,6 +148,14 @@ describe('startLegacy', () => {
 
 const fixtureDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/tls');
 
+function byoTls(): { mode: 'byo'; cert: string; key: string } {
+  return {
+    mode: 'byo',
+    cert: path.join(fixtureDir, 'cert.pem'),
+    key: path.join(fixtureDir, 'key.pem'),
+  };
+}
+
 describe('startLegacy with BYO TLS', () => {
   it('serves HTTPS from the supplied cert/key and advertises an https issuer', async () => {
     const port = await freePort();
@@ -193,6 +201,79 @@ describe('startLegacy with BYO TLS', () => {
     });
     try {
       expect(result.issuer).toBe(`https://127.0.0.1:${port}`);
+    } finally {
+      await result.server.close();
+    }
+  });
+
+  // The Docker image sets DEV_OIDC_PUBLIC_URL=http://localhost:8095. With
+  // --tls that value used to win, so discovery advertised an http:// issuer
+  // for an HTTPS listener and relying parties rejected every token.
+  it('advertises https when DEV_OIDC_PUBLIC_URL is http but TLS is on, and warns', async () => {
+    const port = await freePort();
+    const logger = createLogger({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await startLegacy({
+      configPath: projectConfig(),
+      port,
+      host: '127.0.0.1',
+      publicUrl: `http://localhost:${port}`,
+      publicUrlFromEnv: true,
+      logger,
+      tls: byoTls(),
+    });
+    try {
+      expect(result.issuer).toBe(`https://localhost:${port}`);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ publicUrl: `https://localhost:${port}` }),
+        expect.stringContaining('DEV_OIDC_PUBLIC_URL'),
+      );
+    } finally {
+      await result.server.close();
+    }
+  });
+
+  it('keeps an explicit http --public-url with TLS on, but warns', async () => {
+    // An explicit flag is the operator's call (a proxy may rewrite the
+    // scheme), so it is honoured; the warning flags the likely mistake.
+    const port = await freePort();
+    const logger = createLogger({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await startLegacy({
+      configPath: projectConfig(),
+      port,
+      host: '127.0.0.1',
+      publicUrl: `http://localhost:${port}`,
+      logger,
+      tls: byoTls(),
+    });
+    try {
+      expect(result.issuer).toBe(`http://localhost:${port}`);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ publicUrl: `http://localhost:${port}` }),
+        expect.stringContaining('--public-url'),
+      );
+    } finally {
+      await result.server.close();
+    }
+  });
+
+  it('uses an https DEV_OIDC_PUBLIC_URL with TLS on as is, without a warning', async () => {
+    const port = await freePort();
+    const logger = createLogger({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await startLegacy({
+      configPath: projectConfig(),
+      port,
+      host: '127.0.0.1',
+      publicUrl: `https://localhost:${port}`,
+      publicUrlFromEnv: true,
+      logger,
+      tls: byoTls(),
+    });
+    try {
+      expect(result.issuer).toBe(`https://localhost:${port}`);
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       await result.server.close();
     }

@@ -16,6 +16,8 @@ export interface LegacyStartOptions {
   port: number;
   host: string;
   publicUrl?: string;
+  /** True when publicUrl came from DEV_OIDC_PUBLIC_URL, not --public-url. */
+  publicUrlFromEnv?: boolean;
   logger?: DevOidcLogger;
   tls?: { mode: 'auto'; hostnames?: string[] } | { mode: 'byo'; cert: string; key: string };
 }
@@ -27,13 +29,44 @@ export interface LegacyStartResult {
   issuer: string;
 }
 
+/**
+ * With TLS on, an http publicUrl advertises an issuer that relying parties
+ * reach only through the HTTPS redirect, and tokens then fail issuer
+ * validation. The Docker image sets DEV_OIDC_PUBLIC_URL=http://localhost:8095
+ * for the plain-HTTP default, so an env-supplied http URL is switched to
+ * https (keeping its host and port, which still describe how clients reach
+ * the container). An explicit --public-url is the operator's choice and is
+ * kept, with a warning.
+ */
+function tlsAwarePublicUrl(options: LegacyStartOptions, logger: DevOidcLogger): string | undefined {
+  const { publicUrl } = options;
+  if (options.tls === undefined || publicUrl === undefined) return publicUrl;
+  if (!/^http:/i.test(publicUrl)) return publicUrl;
+  if (options.publicUrlFromEnv) {
+    const upgraded = `https:${publicUrl.slice('http:'.length)}`;
+    logger.warn(
+      { publicUrl: upgraded, envPublicUrl: publicUrl },
+      'DEV_OIDC_PUBLIC_URL is http, but TLS is enabled; advertising https instead. ' +
+        'Set DEV_OIDC_PUBLIC_URL or --public-url to an https URL to silence this warning',
+    );
+    return upgraded;
+  }
+  logger.warn(
+    { publicUrl },
+    '--public-url is http, but TLS is enabled; the advertised issuer will not match the ' +
+      'HTTPS listener unless a proxy in front of dev-oidc serves plain HTTP',
+  );
+  return publicUrl;
+}
+
 export async function startLegacy(options: LegacyStartOptions): Promise<LegacyStartResult> {
   const logger = options.logger ?? createLogger();
-  requirePublicUrlOrSafeHost({ host: options.host, publicUrl: options.publicUrl });
-  const pathPrefix = options.publicUrl ? publicUrlPathPrefix(options.publicUrl) : null;
+  const publicUrl = tlsAwarePublicUrl(options, logger);
+  requirePublicUrlOrSafeHost({ host: options.host, publicUrl });
+  const pathPrefix = publicUrl ? publicUrlPathPrefix(publicUrl) : null;
   if (pathPrefix !== null) {
     logger.warn(
-      { publicUrl: options.publicUrl, path: pathPrefix },
+      { publicUrl, path: pathPrefix },
       'publicUrl has a path, but dev-oidc serves its routes at the root; the advertised ' +
         'endpoints only work behind a reverse proxy that strips this prefix',
     );
@@ -57,13 +90,13 @@ export async function startLegacy(options: LegacyStartOptions): Promise<LegacySt
     tlsMaterial = await loadTlsMaterial({
       config: tlsConfig,
       cacheDir: defaultCertCacheDir(),
-      defaultHostnames: defaultTlsHostnames(options.host, options.publicUrl),
+      defaultHostnames: defaultTlsHostnames(options.host, publicUrl),
     });
   }
 
   const scheme = tlsMaterial ? 'https' : 'http';
   const issuer = stripTrailingSlash(
-    options.publicUrl ?? `${scheme}://${formatHostPort(options.host, options.port)}`,
+    publicUrl ?? `${scheme}://${formatHostPort(options.host, options.port)}`,
   );
   const server = await createDevOidcServer({
     config,
@@ -71,10 +104,17 @@ export async function startLegacy(options: LegacyStartOptions): Promise<LegacySt
     issuer,
     listenHost: options.host,
     listenPort: options.port,
-    publicUrl: options.publicUrl,
+    publicUrl,
     logger,
     tls: tlsMaterial,
   });
-  await server.app.listen({ port: options.port, host: options.host });
+  try {
+    await server.app.listen({ port: options.port, host: options.host });
+  } catch (error) {
+    // The config watcher is already running; leaving it (and the app) open
+    // after a failed listen keeps the process alive with nothing to serve.
+    await server.close();
+    throw error;
+  }
   return { server, port: options.port, host: options.host, issuer };
 }

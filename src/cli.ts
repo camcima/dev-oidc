@@ -21,8 +21,10 @@ const HELP = [
   '  -c, --config <path>      Path to a project config (legacy single-tenant mode).',
   '      --port <number>      Listen port (default 8095).',
   '      --host <ip>          Listen host (default 127.0.0.1).',
-  '      --public-url <url>   Issuer URL advertised in discovery (default http://host:port).',
-  '                           Falls back to DEV_OIDC_PUBLIC_URL if the flag is omitted.',
+  '      --public-url <url>   Issuer URL advertised in discovery (default http://host:port,',
+  '                           or https:// with TLS). Falls back to DEV_OIDC_PUBLIC_URL if',
+  '                           the flag is omitted; with TLS, an http:// value from that',
+  '                           variable is advertised as https://.',
   '',
   'TLS options (legacy mode; mirror server.tls in hub.json for hub mode):',
   '      --tls                  Enable HTTPS with auto-mkcert provisioning.',
@@ -121,10 +123,12 @@ async function runStart(
   _positionals: string[],
 ): Promise<void> {
   const logger = createLogger();
-  if (values.config) {
-    if (typeof values.config !== 'string') {
+  // Test for presence, not truthiness: an empty `--config ''` used to fall
+  // through to hub mode, the opposite of what the flag asks for.
+  if (values.config !== undefined) {
+    if (typeof values.config !== 'string' || values.config.trim() === '') {
       process.stderr.write('dev-oidc: --config requires a path\n');
-      process.exit(1);
+      process.exit(2);
     }
     const portRaw = typeof values.port === 'string' ? values.port : '8095';
     const port = Number.parseInt(portRaw, 10);
@@ -205,6 +209,7 @@ async function runStart(
       port,
       host,
       publicUrl,
+      publicUrlFromEnv: publicUrl !== undefined && publicUrlSource === 'DEV_OIDC_PUBLIC_URL',
       logger,
       tls,
     });
@@ -225,7 +230,8 @@ async function runStart(
   await server.app.listen({ port, host });
   logger.info(
     {
-      publicUrl: server.hubConfig.server.publicUrl ?? `http://${host}:${port}`,
+      // The server's own resolved value: TLS-aware and IPv6-bracketed.
+      publicUrl: server.publicUrl,
       port,
       host,
       tenants: server.registry.list().length,

@@ -115,6 +115,32 @@ describe('CLI DEV_OIDC_PUBLIC_URL fallback', () => {
     const firstCall = startLegacy.mock.calls[0];
     expect(firstCall).toBeDefined();
     expect(firstCall![0].publicUrl).toBe('http://idp.example.test:8095');
+    // startLegacy needs to know the value came from the env var: with TLS on
+    // it corrects an env-supplied http scheme but only warns about a flag.
+    expect(firstCall![0].publicUrlFromEnv).toBe(true);
+
+    vi.doUnmock('@/cli/legacy.js');
+  });
+
+  it('marks an explicit --public-url as not coming from DEV_OIDC_PUBLIC_URL', async () => {
+    process.env.DEV_OIDC_PUBLIC_URL = 'http://ignored.example.test:8095';
+    const cfg = tmpProjectConfig();
+    const startLegacy = vi.fn(async (_options: LegacyStartOptions) => ({
+      server: { close: async () => undefined } as never,
+      port: 8095,
+      host: '127.0.0.1',
+      issuer: 'https://idp.example.test:8095',
+    }));
+    vi.doMock('@/cli/legacy.js', async () => {
+      const actual = await vi.importActual<typeof LegacyModule>('@/cli/legacy.js');
+      return { ...actual, startLegacy };
+    });
+
+    await runCli(['start', '--config', cfg, '--public-url', 'https://idp.example.test:8095']);
+
+    expect(startLegacy).toHaveBeenCalledTimes(1);
+    expect(startLegacy.mock.calls[0]![0].publicUrl).toBe('https://idp.example.test:8095');
+    expect(startLegacy.mock.calls[0]![0].publicUrlFromEnv).toBe(false);
 
     vi.doUnmock('@/cli/legacy.js');
   });
