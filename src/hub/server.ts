@@ -8,6 +8,7 @@ import { loadHubConfig } from '@/hub/loader.js';
 import { watchHubConfig, type HubConfigWatcher } from '@/hub/watcher.js';
 import { loadTlsMaterial, type TlsMaterial } from '@/server/tls-loader.js';
 import { createTenantRegistry, type TenantRegistry } from '@/hub/registry.js';
+import { canonicalize } from '@/config/runtime.js';
 import {
   deriveDefaultPublicUrl,
   publicUrlPathPrefix,
@@ -138,20 +139,29 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
   // so a later failure (invalid TLS material, for one) must stop them, or
   // they keep the process alive with nothing to serve.
   let watcher: HubConfigWatcher | null = null;
+  // The server block the process is running with, and the one hub.json held
+  // at the last reload. Comparing every reload with the startup snapshot alone
+  // repeated the restart warning on each later reload, register and
+  // unregister included, once a single real edit had been made.
+  const runningServer = canonicalize(hubConfig.server);
+  let lastSeenServer = runningServer;
   try {
     await registry.reconcile(hubConfig.tenants);
 
     watcher = await watchHubConfig(options.hubConfigPath, {
       onReload: (cfg) => {
         // None of the `server.*` keys (host, port, publicUrl, tls) take effect
-        // without a process restart. Surface every change so an operator who
-        // tweaks them doesn't think hot-reload picked it up.
-        if (JSON.stringify(cfg.server) !== JSON.stringify(hubConfig.server)) {
+        // without a process restart. Warn once per edit, so an operator who
+        // tweaks them doesn't think hot-reload picked it up; reverting to the
+        // running values needs no restart and stays quiet.
+        const seen = canonicalize(cfg.server);
+        if (seen !== lastSeenServer && seen !== runningServer) {
           logger.warn(
-            { from: hubConfig.server, to: cfg.server },
+            { running: hubConfig.server, onDisk: cfg.server },
             'server config changed; restart required for changes to take effect',
           );
         }
+        lastSeenServer = seen;
         registry
           .reconcile(cfg.tenants)
           .catch((err: unknown) => logger.warn({ err }, 'reconcile failed'));

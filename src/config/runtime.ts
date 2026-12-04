@@ -6,7 +6,8 @@ export interface RuntimeConfig {
   onChange: (handler: (config: Config) => void) => () => void;
 }
 
-function canonicalize(value: unknown): string {
+/** JSON with object keys sorted, so key order does not count as a change. */
+export function canonicalize(value: unknown): string {
   return JSON.stringify(value, (_key, val) => {
     if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
       const sorted: Record<string, unknown> = {};
