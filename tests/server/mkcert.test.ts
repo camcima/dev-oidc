@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureCertPair, findMkcert, type MkcertHandle } from '@/server/mkcert.js';
 
@@ -47,28 +48,31 @@ type ExecFileCb = (
   result?: { stdout: string; stderr: string },
 ) => void;
 
+// The PATH walk itself is covered in mkcert-lookup.test.ts; here it only
+// needs to find (or not find) /usr/bin/mkcert.
+function pathWith(present: boolean) {
+  return {
+    platform: 'linux' as const,
+    cwd: '/work',
+    env: { PATH: '/usr/bin' },
+    isExecutableFile: async (candidate: string) => present && candidate === '/usr/bin/mkcert',
+  };
+}
+
 describe('findMkcert', () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
   it('returns { ok: false, kind: "not-found" } when mkcert binary is not in PATH', async () => {
-    vi.mocked(execFile).mockImplementation(((_cmd: string, _args: string[], cb: ExecFileCb) => {
-      // simulate `which mkcert` failing
-      cb(Object.assign(new Error('not found'), { code: 'ENOENT' }));
-      return {} as never;
-    }) as unknown as typeof execFile);
-
-    const result = await findMkcert();
+    const result = await findMkcert(pathWith(false));
     expect(result).toEqual({ ok: false, kind: 'not-found' });
+    expect(execFile).not.toHaveBeenCalled();
   });
 
   it('returns { ok: true, handle } when mkcert is available and CAROOT/rootCA.pem exists', async () => {
-    vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
-      // first call resolves `which mkcert` (or equivalent); second resolves -CAROOT
-      if (cmd.endsWith('which') || cmd.endsWith('where.exe')) {
-        cb(null, { stdout: '/usr/bin/mkcert\n', stderr: '' });
-      } else if (Array.isArray(args) && args.includes('-CAROOT')) {
+    vi.mocked(execFile).mockImplementation(((_cmd: string, args: string[], cb: ExecFileCb) => {
+      if (Array.isArray(args) && args.includes('-CAROOT')) {
         cb(null, { stdout: '/home/test/.local/share/mkcert\n', stderr: '' });
       } else {
         cb(null, { stdout: '', stderr: '' });
@@ -77,7 +81,7 @@ describe('findMkcert', () => {
     }) as unknown as typeof execFile);
     vi.mocked(access).mockResolvedValueOnce(undefined); // rootCA.pem exists
 
-    const result = await findMkcert();
+    const result = await findMkcert(pathWith(true));
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.handle.binary).toBe('/usr/bin/mkcert');
@@ -86,10 +90,8 @@ describe('findMkcert', () => {
   });
 
   it('returns { ok: false, kind: "caroot-uninitialized", caroot } when rootCA.pem is missing', async () => {
-    vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
-      if (cmd.endsWith('which') || cmd.endsWith('where.exe')) {
-        cb(null, { stdout: '/usr/bin/mkcert\n', stderr: '' });
-      } else if (Array.isArray(args) && args.includes('-CAROOT')) {
+    vi.mocked(execFile).mockImplementation(((_cmd: string, args: string[], cb: ExecFileCb) => {
+      if (Array.isArray(args) && args.includes('-CAROOT')) {
         cb(null, { stdout: '/home/test/.local/share/mkcert\n', stderr: '' });
       } else {
         cb(null, { stdout: '', stderr: '' });
@@ -98,7 +100,7 @@ describe('findMkcert', () => {
     }) as unknown as typeof execFile);
     vi.mocked(access).mockRejectedValueOnce(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-    const result = await findMkcert();
+    const result = await findMkcert(pathWith(true));
     expect(result).toEqual({
       ok: false,
       kind: 'caroot-uninitialized',
@@ -110,18 +112,13 @@ describe('findMkcert', () => {
     const oldCaroot = process.env.CAROOT;
     process.env.CAROOT = '/custom/caroot';
     try {
-      vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
-        if (cmd.endsWith('which') || cmd.endsWith('where.exe')) {
-          cb(null, { stdout: '/usr/bin/mkcert\n', stderr: '' });
-        } else {
-          // -CAROOT should NOT be invoked when $CAROOT is set
-          throw new Error('unexpected execFile call: ' + JSON.stringify(args));
-        }
-        return {} as never;
+      vi.mocked(execFile).mockImplementation(((_cmd: string, args: string[]) => {
+        // -CAROOT should NOT be invoked when $CAROOT is set
+        throw new Error('unexpected execFile call: ' + JSON.stringify(args));
       }) as unknown as typeof execFile);
       vi.mocked(access).mockResolvedValueOnce(undefined);
 
-      const result = await findMkcert();
+      const result = await findMkcert(pathWith(true));
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.handle.caroot).toBe('/custom/caroot');
@@ -132,6 +129,16 @@ describe('findMkcert', () => {
     }
   });
 });
+
+// Serves the mkcert root CA (whose bytes feed the cache key) and, when
+// `cert` is set, a cached leaf at any other path. A null cert is "missing".
+function mockFiles(files: { cert: Buffer | null; rootCa?: string }): void {
+  vi.mocked(readFile).mockImplementation((async (p: string) => {
+    if (String(p).endsWith('rootCA.pem')) return Buffer.from(files.rootCa ?? 'ROOT-CA-1');
+    if (files.cert) return files.cert;
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+  }) as unknown as typeof readFile);
+}
 
 describe('ensureCertPair', () => {
   const mkcert: MkcertHandle = { binary: '/usr/bin/mkcert', caroot: '/c' };
@@ -149,7 +156,7 @@ describe('ensureCertPair', () => {
   it('returns deterministic cache paths derived from sorted hostnames', async () => {
     vi.mocked(mkdir).mockResolvedValue(undefined);
     // Cert is "missing" in this test → readFile throws ENOENT → mkcert is invoked.
-    vi.mocked(readFile).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    mockFiles({ cert: null });
     vi.mocked(stat).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
     vi.mocked(execFile).mockImplementation(((_cmd: string, _args: string[], cb: ExecFileCb) => {
       cb(null, { stdout: '', stderr: '' });
@@ -173,7 +180,7 @@ describe('ensureCertPair', () => {
 
   it('invokes mkcert when cache file is missing', async () => {
     vi.mocked(mkdir).mockResolvedValue(undefined);
-    vi.mocked(readFile).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    mockFiles({ cert: null });
     vi.mocked(stat).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
     const calls: Array<unknown[]> = [];
     vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
@@ -191,13 +198,33 @@ describe('ensureCertPair', () => {
       expect.stringMatching(/^\/cache\/[0-9a-f]{16}\.pem$/),
       '-key-file',
       expect.stringMatching(/^\/cache\/[0-9a-f]{16}-key\.pem$/),
+      '--',
       'localhost',
     ]);
   });
 
+  it('ends flag parsing before the hostnames so none can be read as a mkcert flag', async () => {
+    // Go's flag parser stops at the first non-flag argument, so without `--`
+    // a first hostname of `-cert-file=/x` made mkcert overwrite /x.
+    vi.mocked(mkdir).mockResolvedValue(undefined);
+    mockFiles({ cert: null });
+    vi.mocked(stat).mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    const calls: string[][] = [];
+    vi.mocked(execFile).mockImplementation(((_cmd: string, args: string[], cb: ExecFileCb) => {
+      calls.push(args);
+      cb(null, { stdout: '', stderr: '' });
+      return {} as never;
+    }) as unknown as typeof execFile);
+
+    await ensureCertPair({ mkcert, cacheDir: '/cache', hostnames: ['a.localhost', '::1'] });
+
+    const args = calls[0]!;
+    expect(args.slice(args.indexOf('--'))).toEqual(['--', 'a.localhost', '::1']);
+  });
+
   it('skips mkcert when both cache files exist and cert is valid (>30d remaining)', async () => {
     vi.mocked(mkdir).mockResolvedValue(undefined);
-    vi.mocked(readFile).mockResolvedValue(Buffer.from(JSON.stringify({ daysValid: 100 })));
+    mockFiles({ cert: Buffer.from(JSON.stringify({ daysValid: 100 })) });
     vi.mocked(stat).mockResolvedValue({} as never);
     const calls: Array<unknown[]> = [];
     vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
@@ -213,7 +240,7 @@ describe('ensureCertPair', () => {
 
   it('invokes mkcert when cert is within 30 days of expiry', async () => {
     vi.mocked(mkdir).mockResolvedValue(undefined);
-    vi.mocked(readFile).mockResolvedValue(Buffer.from(JSON.stringify({ daysValid: 15 })));
+    mockFiles({ cert: Buffer.from(JSON.stringify({ daysValid: 15 })) });
     vi.mocked(stat).mockResolvedValue({} as never);
     const calls: Array<unknown[]> = [];
     vi.mocked(execFile).mockImplementation(((cmd: string, args: string[], cb: ExecFileCb) => {
@@ -225,5 +252,25 @@ describe('ensureCertPair', () => {
     await ensureCertPair({ mkcert, cacheDir: '/cache', hostnames: ['localhost'] });
 
     expect(calls.length).toBe(1); // mkcert re-invoked due to imminent expiry
+  });
+
+  it('keys the cache on the mkcert root CA, so a new CA never reuses an old leaf', async () => {
+    // A leaf cached under one CA (say, a container's throwaway CAROOT) used
+    // to be served for its full lifetime after the CA changed, because the
+    // key covered only the hostnames.
+    vi.mocked(mkdir).mockResolvedValue(undefined);
+    vi.mocked(stat).mockResolvedValue({} as never);
+    const cert = Buffer.from(JSON.stringify({ daysValid: 100 }));
+
+    mockFiles({ cert, rootCa: 'ROOT-CA-1' });
+    const first = await ensureCertPair({ mkcert, cacheDir: '/cache', hostnames: ['localhost'] });
+    const again = await ensureCertPair({ mkcert, cacheDir: '/cache', hostnames: ['localhost'] });
+    mockFiles({ cert, rootCa: 'ROOT-CA-2' });
+    const rotated = await ensureCertPair({ mkcert, cacheDir: '/cache', hostnames: ['localhost'] });
+
+    expect(again.certPath).toBe(first.certPath);
+    expect(rotated.certPath).not.toBe(first.certPath);
+    expect(rotated.keyPath).not.toBe(first.keyPath);
+    expect(vi.mocked(readFile)).toHaveBeenCalledWith(path.join('/c', 'rootCA.pem'));
   });
 });

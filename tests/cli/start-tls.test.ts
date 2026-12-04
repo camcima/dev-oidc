@@ -84,4 +84,30 @@ describe('CLI TLS flag validation', () => {
     expect(exitCode).toBe(2);
     expect(stderr).toMatch(/--tls-hostname is only valid in auto-mkcert mode/i);
   });
+
+  // Hostnames become mkcert arguments, and Go's flag parser reads a leading
+  // '-' as a flag. Reject them before anything runs mkcert.
+  it('exits 2 when a --tls-hostname could be read as a mkcert flag', async () => {
+    const { exitCode, stderr } = await runCli([
+      'start',
+      '--config',
+      '/tmp/none.json',
+      '--tls-hostname=-cert-file=/tmp/pwned',
+    ]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain('--tls-hostname');
+    expect(stderr).toContain('-cert-file=/tmp/pwned');
+  });
+
+  it('exits 2 when --host is not a hostname or IP address', async () => {
+    const { exitCode, stderr } = await runCli([
+      'start',
+      '--config',
+      '/tmp/none.json',
+      '--host=-CAROOT',
+      '--tls',
+    ]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain('--host');
+  });
 });

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { canonicalPath } from '@/shared/canonical-path.js';
+import { isValidListenHost, isValidTlsHostname } from '@/shared/paths.js';
 import { httpUrl } from '@/shared/url-schema.js';
 
 export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
@@ -46,7 +47,15 @@ const TenantEntrySchema = z
 
 const TlsSchema = z
   .looseObject({
-    hostnames: z.array(z.string().min(1)).optional(),
+    // Each entry is passed to mkcert on its command line, where a leading
+    // '-' would be read as a flag rather than a hostname.
+    hostnames: z
+      .array(
+        z.string().min(1).refine(isValidTlsHostname, {
+          message: 'must be a hostname, IP address, or wildcard such as *.example.test',
+        }),
+      )
+      .optional(),
     cert: z.string().min(1).optional(),
     key: z.string().min(1).optional(),
   })
@@ -74,7 +83,13 @@ const TlsSchema = z
 // shipped examples/hub.json relies on whenever the CLI rewrote the file.
 const ServerSchema = z.looseObject({
   port: z.number().int().positive().default(8095),
-  host: z.string().min(1).default('127.0.0.1'),
+  // The host is also the first default TLS hostname, so it obeys the same
+  // rule that keeps mkcert's arguments from being read as flags.
+  host: z
+    .string()
+    .min(1)
+    .refine(isValidListenHost, { message: 'host must be a hostname or IP address' })
+    .default('127.0.0.1'),
   publicUrl: httpUrl({ allowQuery: false }).optional(),
   tls: TlsSchema.optional(),
 });

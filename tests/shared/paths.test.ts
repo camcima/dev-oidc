@@ -1,7 +1,12 @@
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultCertCacheDir, defaultTlsHostnames } from '@/shared/paths.js';
+import {
+  defaultCertCacheDir,
+  defaultTlsHostnames,
+  isValidListenHost,
+  isValidTlsHostname,
+} from '@/shared/paths.js';
 
 const originalXdg = process.env.XDG_CACHE_HOME;
 
@@ -64,4 +69,58 @@ describe('defaultTlsHostnames', () => {
   it('ignores an unparseable publicUrl rather than throwing', () => {
     expect(defaultTlsHostnames('127.0.0.1', 'not a url')).toEqual(['127.0.0.1', 'localhost']);
   });
+});
+
+// These names end up as mkcert arguments. mkcert parses its flags with Go's
+// flag package, so a name such as `-cert-file=/x` would be read as a flag.
+describe('isValidTlsHostname', () => {
+  it.each([
+    'localhost',
+    'dev-oidc.localhost',
+    '*.localhost',
+    '*.example.test',
+    'my_service',
+    'IDP.Example.Test',
+    '127.0.0.1',
+    '::1',
+    'fe80::1',
+  ])('accepts %s', (name) => {
+    expect(isValidTlsHostname(name)).toBe(true);
+  });
+
+  it.each([
+    '',
+    '-CAROOT',
+    '-cert-file=/tmp/x',
+    '--help',
+    'a b',
+    'tab\there',
+    'nl\nhere',
+    'nul\0here',
+    'a.*.test',
+    '*',
+    '[::1]',
+    'host:8095',
+    'a/b',
+    '.leading-dot',
+    'trailing-dot.',
+  ])('rejects %j', (name) => {
+    expect(isValidTlsHostname(name)).toBe(false);
+  });
+});
+
+describe('isValidListenHost', () => {
+  it.each(['127.0.0.1', '0.0.0.0', 'localhost', '::', '::1', '[::1]', '[::]', 'dev-oidc'])(
+    'accepts %s',
+    (host) => {
+      expect(isValidListenHost(host)).toBe(true);
+    },
+  );
+
+  it.each(['', '-x', '-CAROOT', '*.localhost', 'a b', 'x\ny', '[localhost]'])(
+    'rejects %j',
+    (host) => {
+      expect(isValidListenHost(host)).toBe(false);
+    },
+  );
 });

@@ -30,9 +30,9 @@ One-time per dev machine, lifetime, across all dev tools that use mkcert:
 dev-oidc start --config dev-oidc.config.json --tls
 ```
 
-dev-oidc generates leaves for `[<host>, "localhost"]` via mkcert and caches them under `${XDG_CACHE_HOME:-~/.cache}/dev-oidc/certs/`. The cache key is a SHA-256 hash of the sorted hostname list — change the hostnames and you get a fresh pair.
+dev-oidc generates leaves for `[<host>, "localhost"]` via mkcert and caches them under `${XDG_CACHE_HOME:-~/.cache}/dev-oidc/certs/`. The cache key is a SHA-256 hash of the sorted hostname list and the mkcert root CA (`rootCA.pem`) — change the hostnames or the root and you get a fresh pair on the next start.
 
-To customize SANs:
+To customize SANs (each must be a hostname, an IP address, or a wildcard such as `*.example.test`; anything else, including a value starting with `-`, is rejected before mkcert runs):
 
 ```bash
 dev-oidc start --config dev-oidc.config.json --tls --tls-hostname dev-oidc.localhost --tls-hostname myapp.local
@@ -40,7 +40,7 @@ dev-oidc start --config dev-oidc.config.json --tls --tls-hostname dev-oidc.local
 
 ## Docker
 
-The published image bundles `mkcert`. Mount your host's mkcert root into the container so leaves are signed by the same root your browser already trusts. The CAROOT volume is also what makes the cert fingerprint stable across `docker compose down` / `up`: the cert cache lives in `/data` (already volume-mounted), but CAROOT lives at `~/.local/share/mkcert` — without a host mount, the container regenerates the CA on every recreate and the cached leaf no longer chains to it.
+The published image bundles `mkcert`. Mount your host's mkcert root into the container so leaves are signed by the same root your browser already trusts. The CAROOT volume is also what makes the cert fingerprint stable across `docker compose down` / `up`: the cert cache lives in `/data` (already volume-mounted), but CAROOT lives at `~/.local/share/mkcert` — without a host mount, the container's CA is not the one your browser trusts, and it changes whenever the container is recreated.
 
 ```yaml
 services:
@@ -111,11 +111,11 @@ CLI paths resolve relative to CWD with tilde expansion (`~/foo` → `$HOME/foo`)
 
 ## HTTP→HTTPS redirect
 
-When TLS is enabled, dev-oidc multiplexes both protocols on the same port via [`@httptoolkit/httpolyglot`](https://github.com/httptoolkit/httpolyglot). Plain HTTP requests get a `301 Moved Permanently` to the same path under `https://`:
+When TLS is enabled, dev-oidc multiplexes both protocols on the same port via [`@httptoolkit/httpolyglot`](https://github.com/httptoolkit/httpolyglot). Plain HTTP requests get a `308 Permanent Redirect` to the same path under `https://` (308 rather than 301, so a POST stays a POST):
 
 ```bash
 $ curl -i http://localhost:8095/.well-known/openid-configuration
-HTTP/1.1 301 Moved Permanently
+HTTP/1.1 308 Permanent Redirect
 Location: https://localhost:8095/.well-known/openid-configuration
 ```
 
@@ -161,9 +161,11 @@ A common footgun: running `sudo mkcert -install` installs the root into `/root/.
 
 Symptom: browser warns "Your connection is not private" with `NET::ERR_CERT_AUTHORITY_INVALID` after recreating the container, even though it worked before. Or `curl` reports `unable to get local issuer certificate` against a CA you previously trusted.
 
-Cause: the cert cache survives in `/data` (volume-mounted), but CAROOT at `~/.local/share/mkcert` is in the container's writable layer. On `down`/`up` (vs. `restart`), CAROOT regenerates → fresh CA → cached leaf no longer chains to it.
+Cause: the container is signing with a different mkcert root than the one your browser trusts. Without a host mount, CAROOT at `~/.local/share/mkcert` lives in the container's writable layer, so it does not survive `down`/`up` (it does survive `restart`). dev-oidc keys its cached leaf on the root CA, so when the root changes it signs a new leaf with the new root on the next start, and the browser rejects that leaf because it does not trust the new root.
 
 Fix: mount your host CAROOT into the container as shown in the [Docker](#docker) section. With the mount in place, both the cert cache and the CA persist, and the fingerprint stays stable.
+
+dev-oidc 0.10.0 and earlier keyed the cache on the hostnames alone and kept serving the leaf from the old root until it expired, even after you mounted the right one. On those versions, delete the cached pairs under `/data/dev-oidc/certs/` and restart.
 
 ### Port already in use
 
@@ -177,4 +179,4 @@ The fixture cert pair under `tests/fixtures/tls/` eventually expires (~825-day m
 
 The same-port multiplex uses [`@httptoolkit/httpolyglot`](https://www.npmjs.com/package/@httptoolkit/httpolyglot), the maintained fork of the original `httpolyglot` by HTTP Toolkit. It peeks the first byte of each TCP connection: `0x16` is a TLS ClientHello → route to `https.Server`; otherwise → route to `http.Server`. Both paths drive the same Fastify request handler; the redirect hook checks `req.socket.encrypted` to decide.
 
-TLS material is loaded once at startup (no hot-reload). To pick up new certs or a different mkcert root, restart the process. dev-oidc logs a WARN when `hub.json`'s `tls` block changes on disk, reminding you to restart.
+TLS material is loaded once at startup (no hot-reload). To pick up new certs or a different mkcert root, restart the process: the cached leaf is keyed on the root CA, so a changed root gets a freshly signed leaf. dev-oidc logs a WARN when `hub.json`'s `tls` block changes on disk, reminding you to restart.
