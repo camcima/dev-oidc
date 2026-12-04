@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0](https://github.com/camcima/dev-oidc/compare/v0.10.0...v0.11.0) (2026-12-04)
+
+### Bug Fixes
+
+* **admin:** keep profile edits minimal and the admin UI safe to render ([0df1751](https://github.com/camcima/dev-oidc/commit/0df1751f0a3b6c683da57475a706c76789454d22))
+* **admin:** refuse to save over a config another process just changed ([3593243](https://github.com/camcima/dev-oidc/commit/35932434f583cf855b0ed7d4930393387ac61dda))
+* **cli:** advertise https with TLS, keep redirect ports, and stop leaking watchers ([f671700](https://github.com/camcima/dev-oidc/commit/f671700f49fa282bd0e9e13047715dca4420823d))
+* **config:** reject clientId/profile id clashes and non-color accentColor ([474864f](https://github.com/camcima/dev-oidc/commit/474864f5952f46793626a094e004acea11caf8f0))
+* **hub:** compare tenant config paths by file and own the hub.json lock ([d9b52a0](https://github.com/camcima/dev-oidc/commit/d9b52a0b00d5a22306bb9bbf2ec03466abc910f1))
+* **hub:** warn once per server-config edit instead of on every reload ([7cde86b](https://github.com/camcima/dev-oidc/commit/7cde86ba44296f38a80d8559b0f89081e4143709))
+* **oidc:** bound authorize input, tighten logout and client auth ([87b3613](https://github.com/camcima/dev-oidc/commit/87b3613e7d45183b44b49ca27598072047a82a15))
+* **oidc:** log when a full store evicts logins or codes still in use ([94a5888](https://github.com/camcima/dev-oidc/commit/94a5888aaae3b24611cec95a3e6122947f1c08bc))
+* **tls:** stop hostnames reaching mkcert as flags and refresh leaves when the CA changes ([43a64ab](https://github.com/camcima/dev-oidc/commit/43a64ab33028aa5babbfc1bc8d17c120947c9929))
+
+### Documentation
+
+* note that Docker with TLS advertises an https issuer ([9600392](https://github.com/camcima/dev-oidc/commit/9600392cfcf41542217539ed3a77ee5b1602b052))
+
 ## [0.10.0](https://github.com/camcima/dev-oidc/compare/v0.9.0...v0.10.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
