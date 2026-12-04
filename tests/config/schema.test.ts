@@ -107,6 +107,42 @@ describe('ConfigSchema', () => {
     expect(result.data.branding.logoUrl).toBeNull();
   });
 
+  it('accepts hex, named, and rgb/hsl functional accent colors', () => {
+    for (const accentColor of [
+      '#fff',
+      '#ffff',
+      '#1f6feb',
+      '#1f6feb80',
+      'rebeccapurple',
+      'rgb(31, 111, 235)',
+      'rgba(31,111,235,0.5)',
+      'rgb(12% 44% 92% / 50%)',
+      'hsl(215, 84%, 52%)',
+      'hsla(215deg 84% 52% / .5)',
+    ]) {
+      const result = ConfigSchema.safeParse({ ...minimalValid, branding: { accentColor } });
+      expect(result.success, `accentColor "${accentColor}" should be accepted`).toBe(true);
+    }
+  });
+
+  it('rejects accent colors that could inject CSS', () => {
+    // The value lands in a style attribute with only HTML escaping, so
+    // anything beyond a color would add arbitrary declarations.
+    for (const accentColor of [
+      'red; background: url(https://evil.example/x)',
+      '#1f6feb;display:none',
+      'url(https://evil.example/x)',
+      'var(--x)',
+      'rgb(1,2,3);color:red',
+      'expression(alert(1))',
+      '#12345',
+      '',
+    ]) {
+      const result = ConfigSchema.safeParse({ ...minimalValid, branding: { accentColor } });
+      expect(result.success, `accentColor "${accentColor}" should be rejected`).toBe(false);
+    }
+  });
+
   it('rejects signingKey.source "file:" with no path', () => {
     const result = ConfigSchema.safeParse({
       ...minimalValid,
@@ -278,6 +314,18 @@ describe('ConfigSchema identity uniqueness', () => {
       ],
     });
     expect(result.success).toBe(false);
+  });
+
+  it('rejects a clientId equal to a profile id, naming both', () => {
+    // A client_credentials token's sub is the client id, so the two would
+    // be indistinguishable to a resource server keyed on sub.
+    const result = ConfigSchema.safeParse({ ...base, clients: [client({ clientId: 'alice' })] });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.error.issues.find((i) => /clientId "alice"/.test(i.message));
+      expect(issue?.message).toMatch(/profile id "alice"/);
+      expect(issue?.path).toEqual(['clients', 0, 'clientId']);
+    }
   });
 
   it('accepts distinct clients, profiles, and URIs', () => {
