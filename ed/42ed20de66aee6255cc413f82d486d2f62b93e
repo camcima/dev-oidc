@@ -1,0 +1,51 @@
+tests/oidc/authorize-framing.test.ts
+  s_67f1d39759a59b::t_53e5efaf663a84 1-70
+src/oidc/complete.ts
+  s_67f1d39759a59b::t_615056af67c3da 36-40,43,46-47,50
+  s_67f1d39759a59b::t_c691d6a7b0ec61 3,17-18
+src/oidc/claims.ts
+  s_67f1d39759a59b::t_24976e61eae6e7 15-17,30-31
+src/oidc/token.ts
+  s_67f1d39759a59b::t_205603b2455199 162-164
+  s_67f1d39759a59b::t_e19924680d287c 33-39,87,89-103,107,154,183,280-281,306-308
+  s_67f1d39759a59b::t_8b4100a1ce9cce 32
+tests/oidc/complete.test.ts
+  s_67f1d39759a59b::t_ff020aafd46f60 145-177
+tests/oidc/logout-client-scope.test.ts
+  s_67f1d39759a59b::t_8fea1c1d70bf3a 105-155
+README.md
+  s_67f1d39759a59b::t_647931bfb39f11 370
+  s_67f1d39759a59b::t_123274916e4977 464-467
+tests/oidc/token-grants.test.ts
+  s_67f1d39759a59b::t_941bebe1f9d929 133-148,265-312,314-317
+  s_67f1d39759a59b::t_c9f8a6993ea5af 313,318
+tests/config/schema.test.ts
+  s_67f1d39759a59b::t_20cf37edf0d897 146
+tests/oidc/authorize-limits.test.ts
+  s_67f1d39759a59b::t_c5d9ce876553d0 1-98
+src/oidc/logout.ts
+  s_67f1d39759a59b::t_f8d57026b35973 6,13,15,37-46,50-53,67-71,74-77,90-100
+  s_67f1d39759a59b::t_8ba05d1c5e3f07 56-60,72-73
+  s_67f1d39759a59b::t_c4d785c2ddfe65 54-55
+tests/oidc/claims.test.ts
+  s_67f1d39759a59b::t_1cb8055236096e 153-168
+src/oidc/authorize.ts
+  s_67f1d39759a59b::t_5b5a3c95d015ed 252-262
+  s_67f1d39759a59b::t_c691d6a7b0ec61 15-29,132-133,135-139,174-182,272-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed42ed20de66aee6255cc413f82d486d2f62b93e",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
