@@ -29,9 +29,31 @@ const ClientSchema = z.strictObject({
   requirePkce: z.boolean().optional(),
 });
 
+/**
+ * accentColor is written into a style attribute and CSS on the login, index
+ * and logout pages with only HTML escaping, so a free-form string could add
+ * arbitrary declarations (a `;` and a background url, say). Only plain color
+ * syntaxes are accepted: hex, a bare color name, or rgb/rgba/hsl/hsla with
+ * numeric, percentage or degree arguments.
+ */
+const CSS_NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:%|deg)?`;
+const CSS_COLOR_PATTERNS: readonly RegExp[] = [
+  /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i,
+  /^[a-z]+$/i,
+  new RegExp(
+    String.raw`^(?:rgba?|hsla?)\(\s*${CSS_NUMBER}(?:(?:\s*[,/]\s*|\s+)${CSS_NUMBER}){2,3}\s*\)$`,
+    'i',
+  ),
+];
+const cssColor = (): z.ZodString =>
+  z.string().refine((v) => CSS_COLOR_PATTERNS.some((re) => re.test(v)), {
+    message:
+      'accentColor must be a CSS color: #rgb/#rrggbb (optionally with alpha), a color name, or rgb()/rgba()/hsl()/hsla() with numeric arguments',
+  });
+
 const BrandingInner = z.strictObject({
   title: z.string().default('Dev OIDC Login'),
-  accentColor: z.string().default('#1f6feb'),
+  accentColor: cssColor().default('#1f6feb'),
   logoUrl: httpUrl().nullable().default(null),
 });
 const BrandingSchema = BrandingInner.default(BrandingInner.parse({}));
@@ -195,6 +217,19 @@ export const ConfigSchema: z.ZodType<Config, unknown> = z
         });
       }
       seenProfileIds.add(profile.id);
+    }
+
+    // A client_credentials access token's sub is the client id, so a client
+    // id equal to a profile id makes a machine token and that user's tokens
+    // indistinguishable to a resource server keyed on sub.
+    for (const [i, client] of value.clients.entries()) {
+      if (seenProfileIds.has(client.clientId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['clients', i, 'clientId'],
+          message: `clientId "${client.clientId}" equals profile id "${client.clientId}"; client_credentials tokens use the client id as sub, so they would collide with that profile's tokens`,
+        });
+      }
     }
   });
 

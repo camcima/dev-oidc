@@ -286,7 +286,7 @@ Every field in `dev-oidc.config.json`:
   "clients": [
     // Required. One or more registered clients.
     {
-      "clientId": "my-app", // What your app sends as `client_id`.
+      "clientId": "my-app", // What your app sends as `client_id`. Must not equal a profile id.
       "clientSecret": "s3cr3t", // Optional. Omit for public clients (no secret required).
       "redirectUris": [
         // Exact-match allowlist. Must be http(s) URLs — no custom app
@@ -308,7 +308,7 @@ Every field in `dev-oidc.config.json`:
   "refreshTokenTtlSeconds": 28800, // Default 28800. Refresh-token lifetime.
   "branding": {
     "title": "Dev OIDC Login", // Default "Dev OIDC Login".
-    "accentColor": "#1f6feb", // Default #1f6feb.
+    "accentColor": "#1f6feb", // Default #1f6feb. Hex, a color name, or rgb()/rgba()/hsl()/hsla().
     "logoUrl": null, // Default null.
   },
   "profiles": [
@@ -459,7 +459,7 @@ The authorization-code flow uses **PKCE with S256**. No implicit flow. Client se
 
 **Token responses** carry `Cache-Control: no-store` and `Pragma: no-cache`, including errors (RFC 6749 §5.1).
 
-**UserInfo** serves only tokens issued to a person. `client_credentials` access tokens carry `gty: "client-credentials"` and are rejected with `invalid_token`, even when the client id matches a profile id.
+**UserInfo** serves only tokens issued to a person. `client_credentials` access tokens carry `gty: "client-credentials"` and are rejected with `invalid_token`. Their `sub` is the client id, which is why config validation rejects a `clientId` equal to a profile id.
 
 **Logout.** When `client_id` or `id_token_hint` is sent, `post_logout_redirect_uri` must be registered for that client. When both are sent, the hint must have been issued to that `client_id` (RP-Initiated Logout 1.0 §2), or the request is answered with `400 invalid_request`. A repeated or empty `client_id` is rejected the same way.
 
