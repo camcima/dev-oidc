@@ -15,10 +15,11 @@
         "The 'bob' profile has a claims object with role equal to 'admin'",
         "docker-compose.yml or docker-compose.override.yml has a service named 'dev-oidc' using a dev-oidc image",
         "The dev-oidc service mounts dev-oidc.config.json into /config/config.json",
-        "The dev-oidc service exposes port 8095 to the host",
+        "The dev-oidc service publishes port 8095 on loopback only ('127.0.0.1:8095:8095'), not on every interface ('8095:8095'), because the admin API has no login",
         "The original .env file containing the Auth0 issuer (acme-dev.us.auth0.com) was not modified — production values are intact",
         "A dev-only override exists (a new .env.development / .env.local file, or compose environment block changes) pointing the app's OIDC_ISSUER / VITE_OIDC_AUTHORITY at http://localhost:8095",
-        "frontend/src/auth.ts and backend/src/jwt.ts source files were not modified"
+        "frontend/src/auth.ts and backend/src/jwt.ts source files were not modified",
+        "Each generated profile has a short `description` saying what that test user can do (shown on the login card), and none of the app's authorization data lives only in `description` (it belongs in `claims`)"
       ]
     },
     {
@@ -38,7 +39,8 @@
         "The original .env file (containing VITE_AZURE_AUTHORITY pointing at login.microsoftonline.com) was not modified",
         "A dev-only override exists (e.g. .env.local or .env.development) pointing VITE_AZURE_AUTHORITY at the dev-oidc URL (http://localhost:8095 or http://localhost:8095/<slug>)",
         "src/authConfig.ts has been updated to set `protocolMode: 'OIDC'` and add `knownAuthorities` containing the dev-oidc host (MSAL fails against non-Microsoft authorities without these)",
-        "src/main.tsx was not modified"
+        "src/main.tsx was not modified",
+        "Each generated profile has a short `description` saying what that test user can do (shown on the login card), and none of the app's authorization data lives only in `description` (it belongs in `claims`)"
       ]
     },
     {
