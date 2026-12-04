@@ -68,6 +68,26 @@ describe('admin guard', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('forbids framing admin responses, including rejected and unknown admin paths', async () => {
+    // A page on another origin could otherwise frame the admin UI and trick a
+    // click into a profile edit.
+    for (const [url, host] of [
+      ['/admin/api/test', 'localhost:8095'],
+      ['/admin/api/test', 'evil.com'],
+      ['/admin/nope', 'localhost:8095'],
+    ] as const) {
+      const res = await app.inject({ method: 'GET', url, headers: { host } });
+      expect(res.headers['x-frame-options']).toBe('DENY');
+      expect(res.headers['content-security-policy']).toBe("frame-ancestors 'none'");
+    }
+  });
+
+  it('leaves framing headers off non-admin routes', async () => {
+    const res = await app.inject({ method: 'GET', url: '/some-tenant/.well-known/jwks.json' });
+    expect(res.headers['x-frame-options']).toBeUndefined();
+    expect(res.headers['content-security-policy']).toBeUndefined();
+  });
+
   it('rejects admin requests with a foreign Host (DNS rebinding defense)', async () => {
     const res = await app.inject({
       method: 'GET',

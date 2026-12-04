@@ -2,8 +2,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import pino from 'pino';
 import path from 'node:path';
+import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
+import { registerProfilesRoutes } from '@/admin/profiles-routes.js';
 import { createTenantRegistry } from '@/hub/registry.js';
+import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import { makeTmpDir } from '../shared/tmp-dir.js';
 
 function writeConfig(file: string, profiles: { id: string; name: string }[]): void {
@@ -96,6 +99,51 @@ describe('tenant config reload that needs a restart', () => {
       timeout: 5_000,
       interval: 20,
     });
+    await reg.closeAll();
+  });
+
+  it('still warns when an admin edit lands before the watcher sees the signingKey change', async () => {
+    // The admin edit reads the file, so it carries the new signingKey. If it
+    // published that to the runtime, the watcher's reload would find nothing
+    // different and never warn, while tokens kept using the old key.
+    const warnings: string[] = [];
+    const stream = new Writable({
+      write(chunk: Buffer, _enc, done) {
+        const line = JSON.parse(chunk.toString()) as { level: number; msg: string };
+        if (line.level === 40) warnings.push(line.msg);
+        done();
+      },
+    });
+    const reg = createTenantRegistry({
+      publicUrl: 'http://localhost:8095',
+      logger: pino({ level: 'info' }, stream),
+    });
+    const dir = makeTmpDir('dev-oidc-signing-admin-');
+    const cfgPath = path.join(dir, 'dev-oidc.config.json');
+    writeConfig(cfgPath, [{ id: 'alice', name: 'Alice' }]);
+    await reg.add({ slug: 'app', configPath: cfgPath, enabled: true });
+    const app = Fastify();
+    registerProfilesRoutes(app, { getTenant: () => reg.get('app') as ActiveTenantState });
+
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8')) as { signingKey: { kid: string } };
+    cfg.signingKey.kid = 'k2';
+    writeFileSync(cfgPath, JSON.stringify(cfg));
+    const res = await app.inject({
+      method: 'POST',
+      url: '/admin/api/profiles',
+      payload: { id: 'bob', displayName: 'Bob', email: 'bob@example.com' },
+    });
+    expect(res.statusCode).toBe(201);
+
+    const tenant = reg.get('app') as ActiveTenantState;
+    // The runtime reports the key actually signing tokens.
+    expect(tenant.runtime.get().signingKey.kid).toBe('k1');
+    expect(tenant.runtime.get().profiles.map((p) => p.id)).toEqual(['alice', 'bob']);
+    await vi.waitFor(() => expect(warnings.some((m) => m.includes('signingKey'))).toBe(true), {
+      timeout: 5_000,
+      interval: 20,
+    });
+    await app.close();
     await reg.closeAll();
   });
 });

@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import * as jose from 'jose';
 import { z } from 'zod';
 import type { SigningKey } from '@/config/schema.js';
+import { writeTargetPath } from '@/shared/canonical-path.js';
 import { expandTildePath } from '@/shared/paths.js';
 
 export type SigningAlg = 'RS256' | 'ES256';
@@ -175,14 +176,17 @@ async function saveKeyToFile(filePath: string, material: KeyMaterial): Promise<v
     privateJwk,
     publicJwk: material.publicJwk,
   };
-  await mkdir(dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${randomBytes(6).toString('hex')}.tmp`;
+  // A key path may be a link into a secrets directory. Renaming onto the link
+  // would replace it with a regular file, so write next to its target instead.
+  const target = await writeTargetPath(filePath);
+  await mkdir(dirname(target), { recursive: true });
+  const tmpPath = `${target}.${randomBytes(6).toString('hex')}.tmp`;
   try {
     await writeFile(tmpPath, JSON.stringify(payload, null, 2) + '\n', {
       encoding: 'utf8',
       mode: 0o600,
     });
-    await rename(tmpPath, filePath);
+    await rename(tmpPath, target);
   } catch (error) {
     await rm(tmpPath, { force: true }).catch(() => {});
     throw error;

@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createKeyMaterial } from '@/oidc/keys.js';
@@ -44,6 +53,20 @@ describe('createKeyMaterial (file-backed)', () => {
     expect(persisted.publicJwk).toBeDefined();
     expect(persisted.privateJwk.d).toBeDefined();
     expect(persisted.publicJwk.d).toBeUndefined();
+  });
+
+  it('persists a new key through a dangling symlink instead of replacing the link', async () => {
+    // A key path can be a link into a shared secrets directory whose target
+    // does not exist yet. The generated key belongs at the link's target.
+    const secretsDir = makeTmpDir('dev-oidc-keys-secrets-');
+    const target = path.join(secretsDir, 'key.json');
+    const link = path.join(tmpDir, 'linked-key.json');
+    symlinkSync(target, link);
+
+    await createKeyMaterial({ kid: 'linked', alg: 'RS256', source: `file:${link}` });
+
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(readFileSync(target, 'utf8')).kid).toBe('linked');
   });
 
   it('writes the file with restrictive 0600 permissions (owner read/write only)', async () => {

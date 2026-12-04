@@ -39,39 +39,46 @@ const SAFE_STYLES = new Html(STYLES); // module-level const string literal, neve
 
 // Every optional profile field gets an input on both forms. Leaving one blank
 // submits an explicit null, which the API reads as "clear this field" — see
-// mergeProfile in admin/profiles-routes.ts.
-function optionalFieldRows(suffix: string, profile?: Profile): Html {
+// mergeRawProfile in admin/profiles-routes.ts.
+//
+// Element ids are `<prefix>-<field>`, where the prefix is `add` or
+// `edit-<row index>`. Building them from the profile id let a profile named
+// "new" share every id with the add form, and "hint-foo"'s description input
+// take the id of "foo"'s hint. The client script finds fields by name, so it
+// does not depend on these ids.
+function optionalFieldRows(prefix: string, profile?: Profile): Html {
   const verified = profile?.emailVerified;
-  return html`<label for="description-${suffix}">Description</label>
+  return html`<label for="${prefix}-description">Description</label>
     <input
       name="description"
-      id="description-${suffix}"
+      id="${prefix}-description"
       maxlength="${PROFILE_DESCRIPTION_MAX_LENGTH}"
-      aria-describedby="description-hint-${suffix}"
+      aria-describedby="${prefix}-description-hint"
       value="${profile?.description ?? ''}"
     />
-    <small class="hint" id="description-hint-${suffix}"
+    <small class="hint" id="${prefix}-description-hint"
       >Shown on the login page only; never sent in tokens.</small
     >
-    <label for="givenName-${suffix}">Given name</label>
-    <input name="givenName" id="givenName-${suffix}" value="${profile?.givenName ?? ''}" />
-    <label for="familyName-${suffix}">Family name</label>
-    <input name="familyName" id="familyName-${suffix}" value="${profile?.familyName ?? ''}" />
-    <label for="avatar-${suffix}">Avatar URL</label>
-    <input name="avatar" id="avatar-${suffix}" type="url" value="${profile?.avatar ?? ''}" />
-    <label for="locale-${suffix}">Locale</label>
-    <input name="locale" id="locale-${suffix}" value="${profile?.locale ?? ''}" />
-    <label for="hostedDomain-${suffix}">Hosted domain</label>
-    <input name="hostedDomain" id="hostedDomain-${suffix}" value="${profile?.hostedDomain ?? ''}" />
-    <label for="emailVerified-${suffix}">Email verified</label>
-    <select name="emailVerified" id="emailVerified-${suffix}">
+    <label for="${prefix}-givenName">Given name</label>
+    <input name="givenName" id="${prefix}-givenName" value="${profile?.givenName ?? ''}" />
+    <label for="${prefix}-familyName">Family name</label>
+    <input name="familyName" id="${prefix}-familyName" value="${profile?.familyName ?? ''}" />
+    <label for="${prefix}-avatar">Avatar URL</label>
+    <input name="avatar" id="${prefix}-avatar" type="url" value="${profile?.avatar ?? ''}" />
+    <label for="${prefix}-locale">Locale</label>
+    <input name="locale" id="${prefix}-locale" value="${profile?.locale ?? ''}" />
+    <label for="${prefix}-hostedDomain">Hosted domain</label>
+    <input name="hostedDomain" id="${prefix}-hostedDomain" value="${profile?.hostedDomain ?? ''}" />
+    <label for="${prefix}-emailVerified">Email verified</label>
+    <select name="emailVerified" id="${prefix}-emailVerified">
       <option value="" ${verified === undefined && new Html('selected')}>(unset)</option>
       <option value="true" ${verified === true && new Html('selected')}>true</option>
       <option value="false" ${verified === false && new Html('selected')}>false</option>
     </select>`;
 }
 
-function profileEditForm(profile: Profile, apiBase: string): Html {
+function profileEditForm(profile: Profile, index: number, apiBase: string): Html {
+  const prefix = `edit-${index}`;
   const claimsJson = JSON.stringify(profile.claims, null, 2);
   return html`<form
     class="edit"
@@ -79,20 +86,15 @@ function profileEditForm(profile: Profile, apiBase: string): Html {
     data-method="PUT"
     method="post"
   >
-    <label for="id-${profile.id}">ID</label>
-    <input name="id" id="id-${profile.id}" value="${profile.id}" required readonly />
-    <label for="displayName-${profile.id}">Display name</label>
-    <input
-      name="displayName"
-      id="displayName-${profile.id}"
-      value="${profile.displayName}"
-      required
-    />
-    <label for="email-${profile.id}">Email</label>
-    <input name="email" id="email-${profile.id}" type="email" value="${profile.email}" required />
-    ${optionalFieldRows(profile.id, profile)}
-    <label for="claims-${profile.id}">Claims (JSON)</label>
-    <textarea name="claims" id="claims-${profile.id}">${claimsJson}</textarea>
+    <label for="${prefix}-id">ID</label>
+    <input name="id" id="${prefix}-id" value="${profile.id}" required readonly />
+    <label for="${prefix}-displayName">Display name</label>
+    <input name="displayName" id="${prefix}-displayName" value="${profile.displayName}" required />
+    <label for="${prefix}-email">Email</label>
+    <input name="email" id="${prefix}-email" type="email" value="${profile.email}" required />
+    ${optionalFieldRows(prefix, profile)}
+    <label for="${prefix}-claims">Claims (JSON)</label>
+    <textarea name="claims" id="${prefix}-claims">${claimsJson}</textarea>
     <div class="wide">
       <button type="button" data-dialog-close>Cancel</button>
       <button type="submit">Save</button>
@@ -102,15 +104,15 @@ function profileEditForm(profile: Profile, apiBase: string): Html {
 
 function profileAddForm(apiBase: string): Html {
   return html`<form class="edit" data-api="${apiBase}" data-method="POST" method="post">
-    <label for="id-new">ID</label>
-    <input name="id" id="id-new" value="" required />
-    <label for="displayName-new">Display name</label>
-    <input name="displayName" id="displayName-new" value="" required />
-    <label for="email-new">Email</label>
-    <input name="email" id="email-new" type="email" value="" required />
-    ${optionalFieldRows('new')}
-    <label for="claims-new">Claims (JSON)</label>
-    <textarea name="claims" id="claims-new">{}</textarea>
+    <label for="add-id">ID</label>
+    <input name="id" id="add-id" value="" required />
+    <label for="add-displayName">Display name</label>
+    <input name="displayName" id="add-displayName" value="" required />
+    <label for="add-email">Email</label>
+    <input name="email" id="add-email" type="email" value="" required />
+    ${optionalFieldRows('add')}
+    <label for="add-claims">Claims (JSON)</label>
+    <textarea name="claims" id="add-claims">{}</textarea>
     <div class="wide">
       <button type="button" data-dialog-close>Cancel</button>
       <button type="submit">Add</button>
@@ -118,7 +120,7 @@ function profileAddForm(apiBase: string): Html {
   </form>`;
 }
 
-function profileRow(profile: Profile, apiBase: string): Html {
+function profileRow(profile: Profile, index: number, apiBase: string): Html {
   const claimsCount = Object.keys(profile.claims).length;
   return html`<tr>
     <td>${profile.id}</td>
@@ -141,7 +143,7 @@ function profileRow(profile: Profile, apiBase: string): Html {
           <h3>Edit profile — ${profile.displayName}</h3>
           <button type="button" data-dialog-close aria-label="Close">✕</button>
         </div>
-        ${profileEditForm(profile, apiBase)}
+        ${profileEditForm(profile, index, apiBase)}
       </dialog>
     </td>
   </tr>`;
@@ -293,7 +295,7 @@ export function renderAdminPage(input: RenderAdminPageInput): string {
             </tr>
           </thead>
           <tbody>
-            ${config.profiles.map((p) => profileRow(p, apiBase))}
+            ${config.profiles.map((p, i) => profileRow(p, i, apiBase))}
           </tbody>
         </table>
 

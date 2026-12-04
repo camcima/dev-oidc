@@ -94,8 +94,8 @@ describe('admin profile description field', () => {
 
   it('offers a Description input on both the edit and add forms', () => {
     const html = renderAdminPage({ config: config(), slug: '(legacy)' });
-    expect(html).toContain('<label for="description-alice">Description</label>');
-    expect(html).toContain('<label for="description-new">Description</label>');
+    expect(html).toContain('<label for="edit-0-description">Description</label>');
+    expect(html).toContain('<label for="add-description">Description</label>');
     expect(html.split('name="description"').length - 1).toBe(2);
   });
 
@@ -107,19 +107,19 @@ describe('admin profile description field', () => {
   it('explains that the description is shown on the login page only', () => {
     const html = renderAdminPage({ config: config(), slug: '(legacy)' });
     expect(html).toMatch(
-      /aria-describedby="description-hint-alice"[\s\S]*id="description-hint-alice"[^>]*>Shown on the login page only; never sent in tokens\.</,
+      /aria-describedby="edit-0-description-hint"[\s\S]*id="edit-0-description-hint"[^>]*>Shown on the login page only; never sent in tokens\.</,
     );
-    expect(html).toContain('id="description-hint-new"');
+    expect(html).toContain('id="add-description-hint"');
   });
 
   it('pre-populates the edit input with the stored description', () => {
     const html = renderAdminPage({ config: withDescription('Portal admin'), slug: '(legacy)' });
-    expect(html).toMatch(/id="description-alice"[^>]*value="Portal admin"/);
+    expect(html).toMatch(/id="edit-0-description"[^>]*value="Portal admin"/);
   });
 
   it('leaves the input empty when the profile has no description', () => {
     const html = renderAdminPage({ config: config(), slug: '(legacy)' });
-    expect(html).toMatch(/id="description-alice"[^>]*value=""/);
+    expect(html).toMatch(/id="edit-0-description"[^>]*value=""/);
   });
 
   it('escapes HTML and quotes in the description', () => {
@@ -138,5 +138,31 @@ describe('admin profile description field', () => {
     const html = renderAdminPage({ config: config(), slug: '(legacy)' });
     const dump = html.slice(html.indexOf('<div class="json">'));
     expect(dump).not.toContain('"description"');
+  });
+});
+
+describe('admin form element ids', () => {
+  function withProfileIds(...ids: string[]): Config {
+    const c = config();
+    return {
+      ...c,
+      profiles: ids.map((id) => ({ ...c.profiles[0]!, id, displayName: id })),
+    };
+  }
+
+  it('stay unique whatever the profile ids are', () => {
+    // A profile named "new" used to share every id with the add form, and
+    // "hint-foo"'s description input took the id of "foo"'s hint.
+    const html = renderAdminPage({
+      config: withProfileIds('new', 'foo', 'hint-foo'),
+      slug: '(legacy)',
+    });
+    const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
+    const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(duplicates).toEqual([]);
+    // Every label and hint reference still points at an element.
+    const refs = [...html.matchAll(/\s(?:for|aria-describedby)="([^"]*)"/g)].map((m) => m[1]);
+    expect(refs.length).toBeGreaterThan(0);
+    for (const ref of refs) expect(ids, `dangling reference "${ref}"`).toContain(ref);
   });
 });
