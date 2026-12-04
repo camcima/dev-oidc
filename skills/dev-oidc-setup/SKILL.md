@@ -118,7 +118,7 @@ dev-oidc register .                          # registers this project; slug deri
 dev-oidc start                               # listens on 127.0.0.1:8095, watches hub.json
 ```
 
-`dev-oidc register .` accepts either a project directory (and looks for `dev-oidc.config.json` inside) or a path to the JSON file directly. The slug defaults to a hyphenated form of the parent directory name. If that name would collide with a reserved slug (`admin`, `api`, `.well-known`, `_health`, `_internal`, `static`, or anything starting with `_`/`.`) or another registered tenant, pass `--slug <name>`. The slug must match `^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`.
+`dev-oidc register .` accepts either a project directory (and looks for `dev-oidc.config.json` inside) or a path to the JSON file directly. The slug defaults to a hyphenated form of the parent directory name. If that name would collide with a reserved slug (`admin`, `api`, `.well-known`, `_health`, `_internal`, `static`, `events`, or anything starting with `_`/`.`) or another registered tenant, pass `--slug <name>`. The slug must match `^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`.
 
 Other Hub commands worth knowing:
 
@@ -154,10 +154,12 @@ Install dev-oidc as a devDependency and add a script:
     "dev:oidc": "dev-oidc start --config ./dev-oidc.config.json",
   },
   "devDependencies": {
-    "dev-oidc": "^0.4.0",
+    "dev-oidc": "^0.11.0",
   },
 }
 ```
+
+Use the current release: under 0.x a caret range stays within one minor version, so `^0.4.0` would never pick up later fixes. `npm view dev-oidc version` shows the latest; pin the Docker image (`ghcr.io/camcima/dev-oidc:<version>`) to the same version.
 
 Optional flags: `--port <number>`, `--host <ip>`, `--public-url <url>`. `--public-url` replaces the v0.1 `issuer` config field — pass it whenever relying parties reach dev-oidc through a name other than the listen host.
 
@@ -175,7 +177,7 @@ TLS flags (v0.3+):
 ```bash
 docker run --rm -p 127.0.0.1:8095:8095 \
   -v "$(pwd)/dev-oidc.config.json:/config/config.json:ro" \
-  ghcr.io/camcima/dev-oidc:0.4.0
+  ghcr.io/camcima/dev-oidc:0.11.0
 ```
 
 Document the command somewhere durable (project README's local-dev section, a `scripts/dev-oidc.sh`, etc.). Don't invent a new docs structure if one exists.
@@ -271,7 +273,7 @@ Use this as the canonical starting point. Strip any fields that aren't needed; t
 
 > **Do not** include `issuer`, `port`, or `host`. v0.2 rejects all three with tailored errors. The Hub computes the issuer from `publicUrl + slug`; legacy mode takes `--public-url`/`--port`/`--host` flags.
 
-Reserved JWT claim names that `profile.claims` cannot override: `sub`, `name`, `given_name`, `family_name`, `picture`, `locale`, `email`, `email_verified`, `hd`, `iat`, `exp`, `iss`, `aud`, `nonce`, `azp`, `at_hash`, `auth_time`, `scope`. Anything else gets merged into the JWT verbatim.
+Reserved JWT claim names that `profile.claims` cannot override: `sub`, `name`, `given_name`, `family_name`, `picture`, `locale`, `email`, `email_verified`, `hd`, `iat`, `exp`, `iss`, `aud`, `nonce`, `azp`, `at_hash`, `auth_time`, `scope`, `nbf`, `jti`. Anything else gets merged into the JWT verbatim. `subjectClaim` cannot be one of these either.
 
 ## Compose template
 
@@ -280,7 +282,7 @@ Append this service to an existing `docker-compose.yml` (or place it in `docker-
 ```yaml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.4.0
+    image: ghcr.io/camcima/dev-oidc:0.11.0
     volumes:
       - ./dev-oidc.config.json:/config/config.json:ro
       # - dev-oidc-data:/data        # Uncomment if signingKey.source is "file:/data/..."
@@ -308,6 +310,8 @@ services:
 
 The image already passes `--host 0.0.0.0` in its default `CMD`, so the published port is reachable from the host without any flag in the compose file. If relying parties reach dev-oidc by a name other than `localhost` (e.g. `dev-oidc` on the compose network), set `command: ["start", "--config", "/config/config.json", "--public-url", "http://dev-oidc:8095"]` so discovery and JWT `iss` reflect that URL.
 
+The `:ro` config mount is the safe default: the app can't be reconfigured through dev-oidc's admin UI. Profile edits made there then fail with `503 config_not_writable`. If the user wants to add or edit profiles from the admin UI, drop `:ro` from that one mount; the container's `node` user (uid 1000) needs write access to the file. Admin edits change only the edited profile and keep the file's formatting.
+
 ### With TLS (recommended for v0.3+)
 
 Same shape as above, but mount the host's mkcert state and pass `--tls`. Browsers trust the leaves automatically because the leaf is signed by the user's already-installed mkcert root.
@@ -315,7 +319,7 @@ Same shape as above, but mount the host's mkcert state and pass `--tls`. Browser
 ```yaml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.4.0
+    image: ghcr.io/camcima/dev-oidc:0.11.0
     ports:
       - '127.0.0.1:8095:8095'
     volumes:
@@ -339,6 +343,8 @@ volumes:
 ```
 
 For Hub mode set `tls: { hostnames: ["dev-oidc.localhost", "localhost"] }` in `hub.json`. For legacy mode pass `--tls` (auto-mkcert) or `--tls-cert ./certs/cert.pem --tls-key ./certs/key.pem` (BYO) in the container `command`. Add `127.0.0.1 dev-oidc.localhost` to `/etc/hosts` so the SAN resolves locally.
+
+With TLS on, the image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` is advertised as `https://localhost:8095` (with a warning in the log), so the issuer matches the HTTPS listener without extra configuration. An explicit `--public-url` is used as given, so make it `https://` when TLS is on. TLS hostnames (`tls.hostnames`, `--tls-hostname`, and `--host`) must be a hostname or IP address; wildcards like `*.example.test` are fine.
 
 ## Edit recipes
 
@@ -479,7 +485,10 @@ await server.app.listen({ port: 8095, host: '127.0.0.1' });
 - **Scope must include `openid`.** dev-oidc rejects authorize requests without it (`400 invalid_scope`). If the app sends a custom scope list, keep `openid` in there.
 - **Refresh tokens rotate on every use.** The token returned by `/token` becomes invalid as soon as the next `/token` call returns a fresh one. If the app caches a single refresh token forever, it must capture and store the new `refresh_token` from each `/token` response. Mention this only if the user's app is doing manual token caching.
 - **Signing key rotates on every restart by default.** The `source: "generate"` default creates a fresh keypair at boot — fine for one-shot tests, disruptive during interactive dev because every restart invalidates JWTs in browser storage and breaks the API's cached JWKS until it refetches. Recommend `source: "file:..."` whenever the user complains about random 401s after restarts.
-- **No auth on `/admin`.** The default `127.0.0.1` bind is the only protection. Flag this if the user expresses any intent to expose dev-oidc beyond loopback. dev-oidc is a development tool, not a production service.
+- **No login on `/admin`.** The admin UI and API answer only clients on the same machine (loopback), even when dev-oidc listens on `0.0.0.0`. The Docker image opts out with `DEV_OIDC_ADMIN_ALLOW_REMOTE=1`, because published-port traffic never arrives from loopback; there, publishing the port as `127.0.0.1:8095:8095` is what keeps the admin API private, so never generate a bare `8095:8095`. Flag it if the user wants dev-oidc reachable beyond their machine. dev-oidc is a development tool, not a production service.
+- **Client ids and profile ids must differ.** A `clientId` equal to a profile `id` fails validation (a `client_credentials` token's `sub` is the client id and would collide with that user's). Sample profiles like `alice`/`bob`/`admin` rarely clash, but check against the app's client id.
+- **`branding.accentColor` must be a CSS color**: `#rgb`, `#rrggbb` (with optional alpha), a named color such as `teal`, or `rgb()`/`hsl()`. Anything else fails validation.
+- **Logout URIs belong to the client that logs out.** When the app sends `client_id` or `id_token_hint` to `/logout`, dev-oidc accepts only that client's `postLogoutRedirectUris`, and a hint naming a different client than `client_id` is rejected. Register each app's logout URI on its own client entry.
 - **No `issuer`/`port`/`host` in project config.** v0.2 rejects them. If the user pastes a v0.1 config snippet, drop those three lines before saving.
 - **`tls` at the top level of project `dev-oidc.config.json`** — v0.3 rejects this with a Zod error pointing at `hub.server.tls`. Strip it; if the project genuinely needs TLS, it belongs in `hub.json` (or via legacy `--tls*` flags), never in the project config.
 
