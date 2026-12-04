@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_MAX_ENTRIES, type Entry, evictForInsert } from '@/oidc/expiring-map.js';
+import {
+  DEFAULT_MAX_ENTRIES,
+  type Entry,
+  evictForInsert,
+  type OnEvictLive,
+} from '@/oidc/expiring-map.js';
 
 /** Authorization codes are exchanged immediately; a minute is generous. */
 export const DEFAULT_CODE_TTL_MS = 60_000;
@@ -31,6 +36,8 @@ export interface CodeStoreOptions {
   // Hard cap on live entries per map (codes, refresh) to bound memory in a
   // long-running hub. Defaults to 10k, far above any realistic local-dev load.
   maxEntries?: number;
+  /** Told when the cap forced out codes or refresh tokens that had not expired. */
+  onEvictLive?: OnEvictLive;
 }
 
 export type ConsumeResult<T> =
@@ -88,7 +95,8 @@ export function createCodeStore(options: CodeStoreOptions): CodeStore {
 
   return {
     issue(record) {
-      evictForInsert(codes, maxEntries);
+      const evicted = evictForInsert(codes, maxEntries);
+      if (evicted > 0) options.onEvictLive?.('code', evicted);
       const code = mint(32);
       codes.set(code, { value: record, expiresAt: Date.now() + options.ttlMs });
       return code;
@@ -104,7 +112,8 @@ export function createCodeStore(options: CodeStoreOptions): CodeStore {
       return consumeFrom(codes, code, check, true);
     },
     issueRefresh(record) {
-      evictForInsert(refresh, maxEntries);
+      const evicted = evictForInsert(refresh, maxEntries);
+      if (evicted > 0) options.onEvictLive?.('refresh', evicted);
       const token = mint(48);
       refresh.set(token, { value: record, expiresAt: Date.now() + refreshTtlMs() });
       return token;

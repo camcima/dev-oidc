@@ -4,6 +4,7 @@ import { loadConfig } from '@/config/loader.js';
 import { createRuntimeConfig, restartRequiredChanges } from '@/config/runtime.js';
 import { watchConfig, type ConfigWatcher } from '@/config/watcher.js';
 import { createCodeStore, DEFAULT_CODE_TTL_MS } from '@/oidc/codes.js';
+import { createEvictionReporter } from '@/oidc/expiring-map.js';
 import { createPendingAuthStore, DEFAULT_PENDING_TTL_MS } from '@/oidc/pending.js';
 import { createKeyMaterial } from '@/oidc/keys.js';
 import { buildJwks } from '@/oidc/jwks.js';
@@ -106,11 +107,15 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
     }
 
     const runtime = createRuntimeConfig(config);
+    // One reporter per tenant for both stores, so a flood logs one throttled
+    // warning naming the tenant.
+    const onEvictLive = createEvictionReporter(logger, { slug: entry.slug });
     const codes = createCodeStore({
       ttlMs: DEFAULT_CODE_TTL_MS,
       refreshTtlMs: () => runtime.get().refreshTokenTtlSeconds * 1_000,
+      onEvictLive,
     });
-    const pending = createPendingAuthStore({ ttlMs: DEFAULT_PENDING_TTL_MS });
+    const pending = createPendingAuthStore({ ttlMs: DEFAULT_PENDING_TTL_MS, onEvictLive });
     const jwks = buildJwks(keyMaterial);
     const issuer = computeIssuer({ publicUrl: options.publicUrl, slug: entry.slug });
 
