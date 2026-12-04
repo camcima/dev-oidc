@@ -1,0 +1,56 @@
+tests/config/writer.test.ts
+  s_67f1d39759a59b::t_2dc182ec019393 1,54-68
+  s_67f1d39759a59b::t_570d1349c455b3 69
+tests/admin/guard.test.ts
+  s_67f1d39759a59b::t_898c9c23982198 71-90
+tests/hub/registry-events.test.ts
+  s_67f1d39759a59b::t_8a12de6d97af32 5,7,9,104-146
+  s_67f1d39759a59b::t_6de740d2a2dac2 147-148
+src/admin/profiles-routes.ts
+  s_67f1d39759a59b::t_c2f075b65e4de0 3,5-6,44-62,67-70,92-96,102-106,127-130,141,144,146,158-160,167-185,191-198,220,222,227-228,241,249-252,259-262,272,276-280
+  s_67f1d39759a59b::t_7cdd1d974bf0c0 186-190
+src/admin/guard.ts
+  s_67f1d39759a59b::t_c93a8dbe98c865 145-148
+  s_67f1d39759a59b::t_e7a51875c63854 127
+  s_67f1d39759a59b::t_15025689509585 149
+src/admin/page.ts
+  s_67f1d39759a59b::t_1bdbf79f063f25 42-49,51,54,62-73,80-81,89-91,93-97,107-115,123,146,298
+  s_67f1d39759a59b::t_9064e27fd07e25 56,59
+  s_67f1d39759a59b::t_0923ce75180b41 92
+src/config/loader.ts
+  s_67f1d39759a59b::t_129d1d04cf82cc 4-25,27,36,38,44-45,47-48
+src/shared/canonical-path.ts
+  s_67f1d39759a59b::t_df9b1ae70c63e1 2,18-46
+  s_67f1d39759a59b::t_4b59fa1b858bdf 47
+tests/oidc/keys.test.ts
+  s_67f1d39759a59b::t_2dc182ec019393 1-10,58-69
+  s_67f1d39759a59b::t_3b9447b54dd173 70-71
+src/config/writer.ts
+  s_67f1d39759a59b::t_2fdf4981d191d0 2,36-70,77-78,82-84
+  s_67f1d39759a59b::t_df9b1ae70c63e1 3,73-76,80,85,95
+  s_67f1d39759a59b::t_0923ce75180b41 72
+src/oidc/keys.ts
+  s_67f1d39759a59b::t_df9b1ae70c63e1 8,179-183,189
+tests/admin/profiles-routes-raw.test.ts
+  s_67f1d39759a59b::t_d1c74f7177e3e6 1-153
+tests/admin/page-fields.test.ts
+  s_67f1d39759a59b::t_c99b5c2ce68f85 97-98,110,112,117,122
+  s_67f1d39759a59b::t_4c882a528a07f9 143-166
+  s_67f1d39759a59b::t_dbc860ce30878c 167-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7bc7c3f6527d8abdbcf9104c53b977386dc62f8",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
