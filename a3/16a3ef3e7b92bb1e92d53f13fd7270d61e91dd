@@ -1,0 +1,25 @@
+tests/config/schema.test.ts
+  s_67f1d39759a59b::t_009e69e3b6b0e7 110-145,319-329
+  s_67f1d39759a59b::t_eaeeaf8babaa5e 330
+src/config/schema.ts
+  s_67f1d39759a59b::t_009e69e3b6b0e7 32-53,56,221-232
+  s_67f1d39759a59b::t_877f97b59be3a3 233
+README.md
+  s_67f1d39759a59b::t_009e69e3b6b0e7 289,311,462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a316a3ef3e7b92bb1e92d53f13fd7270d61e91dd",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
