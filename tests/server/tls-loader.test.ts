@@ -187,6 +187,43 @@ describe('loadTlsMaterial', () => {
       }
     });
 
+    it.each([['-cert-file=/tmp/x'], ['-CAROOT'], ['bad host'], ['ctl\u0007char']])(
+      'throws INVALID_HOSTNAMES for %j instead of handing it to mkcert',
+      async (bad) => {
+        vi.mocked(findMkcert).mockResolvedValueOnce({
+          ok: true,
+          handle: { binary: '/usr/bin/mkcert', caroot: '/c' },
+        });
+
+        const err = await loadTlsMaterial({
+          config: {},
+          cacheDir: '/cache',
+          defaultHostnames: [bad, 'localhost'],
+        }).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(TlsConfigurationError);
+        expect((err as TlsConfigurationError).code).toBe('INVALID_HOSTNAMES');
+        expect((err as Error).message).toContain(JSON.stringify(bad));
+        expect(ensureCertPair).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts IPv4, IPv6, localhost and wildcard SANs', async () => {
+      vi.mocked(findMkcert).mockResolvedValueOnce({
+        ok: true,
+        handle: { binary: '/usr/bin/mkcert', caroot: '/c' },
+      });
+      vi.mocked(ensureCertPair).mockResolvedValueOnce({
+        certPath: '/cache/x.pem',
+        keyPath: '/cache/x-key.pem',
+      });
+      vi.mocked(readFile).mockResolvedValue(Buffer.from('B'));
+
+      const hostnames = ['127.0.0.1', '::1', 'localhost', '*.localhost', '*.example.test'];
+      await loadTlsMaterial({ config: { hostnames }, cacheDir: '/cache', defaultHostnames: [] });
+
+      expect(vi.mocked(ensureCertPair).mock.calls[0]![0].hostnames).toEqual(hostnames);
+    });
+
     it('throws INVALID_HOSTNAMES when neither config.hostnames nor defaultHostnames provide one', async () => {
       vi.mocked(findMkcert).mockResolvedValueOnce({
         ok: true,

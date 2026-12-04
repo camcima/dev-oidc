@@ -5,6 +5,7 @@ import { runList, runRegister, runUnregister } from '@/cli/hub-commands.js';
 import { defaultHubConfigPath } from '@/hub/loader.js';
 import { createLogger } from '@/logger.js';
 import { TlsConfigurationError } from '@/server/tls-loader.js';
+import { isValidListenHost, isValidTlsHostname } from '@/shared/paths.js';
 import { httpUrl } from '@/shared/url-schema.js';
 
 const HELP = [
@@ -172,6 +173,22 @@ async function runStart(
     if (tlsCert && tlsKey && tlsHostnames !== undefined) {
       process.stderr.write(
         'dev-oidc: --tls-hostname is only valid in auto-mkcert mode (when --tls-cert/--tls-key are not set)\n',
+      );
+      process.exit(2);
+    }
+    // Both values reach mkcert's command line (the host as the first default
+    // SAN), where a leading '-' would be read as a flag. Reject anything that
+    // is not a plain hostname or IP address before it gets that far.
+    if (!isValidListenHost(host)) {
+      process.stderr.write(
+        `dev-oidc: --host must be a hostname or IP address (got ${JSON.stringify(host)})\n`,
+      );
+      process.exit(2);
+    }
+    const badSan = tlsHostnames?.find((name) => !isValidTlsHostname(name));
+    if (badSan !== undefined) {
+      process.stderr.write(
+        `dev-oidc: --tls-hostname must be a hostname, IP address, or wildcard such as *.example.test (got ${JSON.stringify(badSan)})\n`,
       );
       process.exit(2);
     }

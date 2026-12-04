@@ -253,6 +253,45 @@ describe('ServerSchema.tls', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  // Hostnames become mkcert arguments; a leading '-' would be read as a flag.
+  it.each(['-cert-file=/tmp/x', '-CAROOT', 'two words', 'a\nb'])(
+    'rejects tls.hostnames entry %j',
+    (bad) => {
+      const result = HubConfigSchema.safeParse({
+        ...validBase,
+        server: { ...validBase.server, tls: { hostnames: ['localhost', bad] } },
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.path).toEqual(['server', 'tls', 'hostnames', 1]);
+      }
+    },
+  );
+
+  it('accepts IP, IPv6 and wildcard SANs', () => {
+    const result = HubConfigSchema.safeParse({
+      ...validBase,
+      server: {
+        ...validBase.server,
+        tls: { hostnames: ['127.0.0.1', '::1', '*.localhost', '*.example.test'] },
+      },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  // server.host is the first default SAN, so it reaches mkcert too.
+  it.each(['-cert-file=/tmp/x', '-x', 'a b', '*.localhost'])('rejects server.host %j', (host) => {
+    const result = HubConfigSchema.safeParse({ ...validBase, server: { host } });
+    expect(result.success).toBe(false);
+  });
+
+  it.each(['0.0.0.0', '::', '::1', '[::1]', 'localhost', 'dev-oidc'])(
+    'accepts server.host %j',
+    (host) => {
+      expect(HubConfigSchema.safeParse({ ...validBase, server: { host } }).success).toBe(true);
+    },
+  );
 });
 
 describe('server.publicUrl validation', () => {

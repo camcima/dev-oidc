@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { findMkcert, ensureCertPair } from '@/server/mkcert.js';
+import { isValidTlsHostname } from '@/shared/paths.js';
 
 export interface TlsConfigInput {
   cert?: string;
@@ -92,6 +93,16 @@ export async function loadTlsMaterial(args: LoadTlsMaterialArgs): Promise<TlsMat
     throw new TlsConfigurationError(
       'INVALID_HOSTNAMES',
       'dev-oidc: at least one hostname must be provided for auto-mkcert mode.',
+    );
+  }
+  // The hub schema and the CLI check these too, but the defaults are built
+  // from the listen host and publicUrl, so check the final list once more
+  // before any of it reaches mkcert's command line.
+  const invalid = hostnames.find((name) => !isValidTlsHostname(name));
+  if (invalid !== undefined) {
+    throw new TlsConfigurationError(
+      'INVALID_HOSTNAMES',
+      `dev-oidc: TLS hostname ${JSON.stringify(invalid)} is not a valid hostname or IP address.`,
     );
   }
   const pair = await ensureCertPair({ mkcert: result.handle, cacheDir, hostnames });
