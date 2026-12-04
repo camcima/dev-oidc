@@ -1,0 +1,25 @@
+skills/dev-oidc-setup/SKILL.md
+  s_67f1d39759a59b::t_fba391d02fb7af 121,157,162-163,180,276,285,313-314,322,347-348,488-491
+README.md
+  s_67f1d39759a59b::t_fba391d02fb7af 141,166,183
+skills/dev-oidc-setup/evals/evals.json
+  s_67f1d39759a59b::t_644ad4a69b98a3 18,21-22,42-43
+docs/tls.md
+  s_67f1d39759a59b::t_fba391d02fb7af 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce9eeeb6c3ca38328561dc06c3fded44dab922f0",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
