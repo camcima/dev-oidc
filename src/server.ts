@@ -15,6 +15,7 @@ import { registerComplete } from '@/oidc/complete.js';
 import { buildJwks } from '@/oidc/jwks.js';
 import { createKeyMaterial } from '@/oidc/keys.js';
 import { createCodeStore, DEFAULT_CODE_TTL_MS } from '@/oidc/codes.js';
+import { createEvictionReporter } from '@/oidc/expiring-map.js';
 import { createPendingAuthStore, DEFAULT_PENDING_TTL_MS } from '@/oidc/pending.js';
 import { registerToken } from '@/oidc/token.js';
 import { registerLogout } from '@/oidc/logout.js';
@@ -78,11 +79,14 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
   const keyMaterial = await createKeyMaterial(options.config.signingKey, { configDir });
   const jwksDocument = buildJwks(keyMaterial);
 
+  // One reporter for both stores, so a flood logs one throttled warning.
+  const onEvictLive = createEvictionReporter(logger, { slug: '(legacy)' });
   const codes = createCodeStore({
     ttlMs: DEFAULT_CODE_TTL_MS,
     refreshTtlMs: () => runtime.get().refreshTokenTtlSeconds * 1_000,
+    onEvictLive,
   });
-  const pending = createPendingAuthStore({ ttlMs: DEFAULT_PENDING_TTL_MS });
+  const pending = createPendingAuthStore({ ttlMs: DEFAULT_PENDING_TTL_MS, onEvictLive });
 
   let watcher: ConfigWatcher | null = null;
   if (options.configFilePath) {
