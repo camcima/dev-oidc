@@ -150,6 +150,22 @@ describe('assembleClaims', () => {
     expect(claims.department).toBe('Eng');
   });
 
+  it('drops nbf and jti from profile.claims so they cannot break JWT validation', () => {
+    // jose (like most JWT libraries) rejects a token whose nbf is not a number,
+    // so a string nbf from a profile made every token for it unverifiable.
+    for (const destination of ['id_token', 'userinfo', 'access_token'] as const) {
+      const claims = assembleClaims({
+        profile: { ...profile, claims: { nbf: 'tomorrow', jti: 'fixed', department: 'Eng' } },
+        subjectClaim: 'sub',
+        scope: 'openid',
+        destination,
+      });
+      expect(claims.nbf).toBeUndefined();
+      expect(claims.jti).toBeUndefined();
+      expect(claims.department).toBe('Eng');
+    }
+  });
+
   it('never emits the profile description, whatever the destination or scope', () => {
     for (const destination of ['id_token', 'userinfo', 'access_token'] as const) {
       const claims = assembleClaims({

@@ -143,7 +143,7 @@ describe('subjectClaim constraints', () => {
   });
 
   it('rejects reserved claim names other than "sub"', () => {
-    for (const name of ['scope', 'iss', 'aud', 'exp', 'email', 'name']) {
+    for (const name of ['scope', 'iss', 'aud', 'exp', 'email', 'name', 'nbf', 'jti']) {
       const result = ConfigSchema.safeParse(withSubjectClaim(name));
       expect(result.success, `subjectClaim "${name}" should be rejected`).toBe(false);
     }

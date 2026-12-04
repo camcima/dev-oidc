@@ -3,20 +3,16 @@ import { decodeJwt } from 'jose';
 import type { Client } from '@/config/schema.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import { renderLogoutPage } from '@/oidc/logout-page.js';
+import { invalidParamDescription, readParams } from '@/oidc/params.js';
 
 export interface LogoutDeps {
   getTenant: (req: FastifyRequest) => ActiveTenantState;
   pathPrefix?: string;
 }
 
-interface LogoutParams {
-  post_logout_redirect_uri?: unknown;
-  state?: unknown;
-  client_id?: unknown;
-  id_token_hint?: unknown;
-}
+const LOGOUT_PARAMS = ['post_logout_redirect_uri', 'state', 'client_id', 'id_token_hint'] as const;
 
-type LogoutParam = keyof LogoutParams;
+type LogoutParam = (typeof LOGOUT_PARAMS)[number];
 
 /**
  * The client id an ID token was issued to: `azp` when present, else a
@@ -38,28 +34,47 @@ function clientIdFromHint(hint: string): string | undefined {
   return undefined;
 }
 
-function readParam(
-  query: LogoutParams,
-  body: LogoutParams | undefined,
+/**
+ * OIDC RP-Initiated Logout §2 allows the parameters to arrive as query string
+ * or, for POST, as form-encoded body fields. The query wins when both carry a
+ * non-empty value. An empty value is returned as '' so the caller decides
+ * whether that means absent: it does for the redirect URI, state and hint, but
+ * an empty client_id names no client and must not widen the URI allowlist.
+ */
+function pickParam(
+  query: Partial<Record<LogoutParam, string>>,
+  body: Partial<Record<LogoutParam, string>>,
   name: LogoutParam,
 ): string | undefined {
-  // OIDC RP-Initiated Logout §2 allows the parameters to arrive as query
-  // string or, for POST, as form-encoded body fields.
   const fromQuery = query[name];
-  if (typeof fromQuery === 'string' && fromQuery !== '') return fromQuery;
-  const fromBody = body?.[name];
-  if (typeof fromBody === 'string' && fromBody !== '') return fromBody;
-  return undefined;
+  if (fromQuery !== undefined && fromQuery !== '') return fromQuery;
+  const fromBody = body[name];
+  if (fromBody !== undefined && fromBody !== '') return fromBody;
+  return fromQuery ?? fromBody;
+}
+
+function invalidParam(reply: FastifyReply, name: LogoutParam): FastifyReply {
+  return reply.code(400).send({
+    error: 'invalid_request',
+    error_description: invalidParamDescription(name),
+  });
 }
 
 export function registerLogout(app: FastifyInstance, deps: LogoutDeps): void {
   const prefix = deps.pathPrefix ?? '';
   const handler = async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
     const tenant = deps.getTenant(request);
-    const query = (request.query ?? {}) as LogoutParams;
-    const body = request.body as LogoutParams | undefined;
-    const requested = readParam(query, body, 'post_logout_redirect_uri');
-    const state = readParam(query, body, 'state');
+    // A repeated or non-string parameter is invalid_request, as on the other
+    // endpoints. Reading it as absent turned a repeated client_id into "no
+    // client named", which accepted every client's registered URIs.
+    const fromQuery = readParams(request.query, LOGOUT_PARAMS);
+    const fromBody = readParams(request.body, LOGOUT_PARAMS);
+    if (!fromQuery.ok) return invalidParam(reply, fromQuery.invalid);
+    if (!fromBody.ok) return invalidParam(reply, fromBody.invalid);
+    const param = (name: LogoutParam): string | undefined =>
+      pickParam(fromQuery.params, fromBody.params, name);
+    const requested = param('post_logout_redirect_uri') || undefined;
+    const state = param('state') || undefined;
     const config = tenant.runtime.get();
 
     if (!requested) {
@@ -72,8 +87,17 @@ export function registerLogout(app: FastifyInstance, deps: LogoutDeps): void {
     // RP-Initiated Logout 1.0 section 2: the URI must be registered for the
     // client that client_id or id_token_hint names. Without either, any
     // registered URI is accepted, as before.
-    const clientId = readParam(query, body, 'client_id');
-    const hint = readParam(query, body, 'id_token_hint');
+    const clientId = param('client_id');
+    const hint = param('id_token_hint') || undefined;
+    // When both are sent, section 2 requires them to agree: a hint issued to
+    // another client (or one that cannot be read) means the RP is confused
+    // about which session it is ending.
+    if (clientId !== undefined && hint !== undefined && clientIdFromHint(hint) !== clientId) {
+      return reply.code(400).send({
+        error: 'invalid_request',
+        error_description: 'id_token_hint was not issued to client_id',
+      });
+    }
     let candidates: readonly Client[] = config.clients;
     if (clientId !== undefined || hint !== undefined) {
       const named = clientId ?? clientIdFromHint(hint ?? '');

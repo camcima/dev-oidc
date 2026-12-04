@@ -142,6 +142,39 @@ describe('POST /authorize/complete', () => {
     await app.close();
   });
 
+  it('keeps the pending auth usable after an unknown profileId', async () => {
+    // After a config reload drops the profile shown on an open login page,
+    // the user picks another one; that retry must not say "expired".
+    const { app, pending } = await buildApp();
+    const id = pending.create({
+      clientId: 'my-app',
+      redirectUri: 'http://localhost:5173/auth/callback',
+      codeChallenge: 'xyz',
+      nonce: 'n1',
+      state: 's1',
+      scope: 'openid',
+      responseMode: 'query',
+    });
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/authorize/complete',
+      payload: `pendingAuthId=${id}&profileId=ghost`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    expect(first.statusCode).toBe(400);
+    expect(first.json().error_description).toBe('unknown profileId');
+
+    const retry = await app.inject({
+      method: 'POST',
+      url: '/authorize/complete',
+      payload: `pendingAuthId=${id}&profileId=bob`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    expect(retry.statusCode).toBe(302);
+    await app.close();
+  });
+
   it('forwards the pending-record scope into the issued code', async () => {
     const { app, codes, pending } = await buildApp();
     const pendingId = pending.create({

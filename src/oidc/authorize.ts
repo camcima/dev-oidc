@@ -12,6 +12,21 @@ import {
 /** RFC 7636 4.2: BASE64URL(SHA256(verifier)) without padding is 43 characters. */
 const S256_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
+/**
+ * Longest state, nonce or scope accepted. These are kept in the pending store
+ * until the login page is submitted or expires, and a POST body may be up to
+ * the route's bodyLimit, so without a cap a burst of requests within the
+ * pending TTL could hold gigabytes. Real values are far shorter than this.
+ */
+export const MAX_STORED_PARAM_LENGTH = 4096;
+const STORED_PARAMS = ['state', 'nonce', 'scope'] as const;
+
+/**
+ * Cap on a POST /authorize or /authorize/complete body. The forms are a few
+ * hundred bytes; Fastify's 1 MiB default only gave an attacker more to send.
+ */
+export const AUTHORIZE_BODY_LIMIT = 64 * 1024;
+
 export interface AuthorizeDeps {
   getTenant: (req: FastifyRequest) => ActiveTenantState;
   pathPrefix?: string;
@@ -114,9 +129,14 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
     // so only config-sourced data reaches the Location header.
     const redirectUri = client.redirectUris.find((u) => u === requestedRedirect)!;
     // A repeated state cannot be echoed faithfully, so it is dropped from the
-    // error redirect rather than guessed at.
+    // error redirect rather than guessed at. An oversized one is dropped too,
+    // since it is about to be rejected and would only bloat the Location.
     const stateRead = readParams(source, ['state']);
-    const state = stateRead.ok ? stateRead.params.state : undefined;
+    const readState = stateRead.ok ? stateRead.params.state : undefined;
+    const state =
+      readState !== undefined && readState.length <= MAX_STORED_PARAM_LENGTH
+        ? readState
+        : undefined;
 
     // Resolve the response mode before any other check so every later error
     // reaches the client where it is listening (MSAL reads only the fragment).
@@ -151,6 +171,15 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
       return fail('invalid_request', invalidParamDescription(all.invalid));
     }
     const query = all.params;
+    for (const name of STORED_PARAMS) {
+      const value = query[name];
+      if (value !== undefined && value.length > MAX_STORED_PARAM_LENGTH) {
+        return fail(
+          'invalid_request',
+          `${name} must be at most ${MAX_STORED_PARAM_LENGTH} characters`,
+        );
+      }
+    }
 
     if (!query.response_type) {
       return fail('invalid_request', 'response_type is required');
@@ -220,7 +249,17 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
         deps.adminPath === null ? null : deps.adminPath ? deps.adminPath(tenant.slug) : '/admin',
     });
 
-    return reply.code(200).type('text/html; charset=utf-8').send(html);
+    // The page signs a user in with one click, so no other site may frame it
+    // (clickjacking), and its single-use pendingAuthId must not be cached.
+    // Only this response gets the headers: prompt=none returned a redirect
+    // above, so silent renew in a hidden iframe is unaffected.
+    return reply
+      .code(200)
+      .header('x-frame-options', 'DENY')
+      .header('content-security-policy', "frame-ancestors 'none'")
+      .header('cache-control', 'no-store')
+      .type('text/html; charset=utf-8')
+      .send(html);
   };
 
   // A browser navigates here; no script needs to read the response. CORS on
@@ -230,7 +269,9 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
   app.get(`${prefix}/authorize`, navigation, (request, reply) =>
     handle(request, reply, request.query),
   );
-  app.post(`${prefix}/authorize`, navigation, (request, reply) =>
-    handle(request, reply, request.body),
+  app.post(
+    `${prefix}/authorize`,
+    { ...navigation, bodyLimit: AUTHORIZE_BODY_LIMIT },
+    (request, reply) => handle(request, reply, request.body),
   );
 }

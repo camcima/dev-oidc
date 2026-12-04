@@ -12,7 +12,9 @@ export interface AssembleClaimsInput {
 export type JwtClaims = Record<string, unknown>;
 
 // Names dev-oidc manages itself; profile.claims and subjectClaim may never
-// set these ("sub" is the one subjectClaim exception).
+// set these ("sub" is the one subjectClaim exception). nbf and jti are not
+// emitted, but JWT libraries validate them when present, so a string nbf from
+// a profile made every token for it fail verification.
 export const RESERVED_CLAIM_NAMES: readonly string[] = [
   'sub',
   'name',
@@ -25,6 +27,8 @@ export const RESERVED_CLAIM_NAMES: readonly string[] = [
   'hd',
   'iat',
   'exp',
+  'nbf',
+  'jti',
   'iss',
   'aud',
   'nonce',
