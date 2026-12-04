@@ -97,7 +97,9 @@ export interface MutateHubConfigOptions {
  *
  * Lock implementation: best-effort via `O_CREAT|O_EXCL` lockfile (`hub.json.lock`).
  * Stale locks (mtime older than 30s) are reclaimed automatically — this is
- * a single-user developer tool, not a distributed system.
+ * a single-user developer tool, not a distributed system. The lockfile holds
+ * a per-acquisition token, and release deletes it only while it still holds
+ * ours.
  */
 export async function mutateHubConfig(
   filePath: string,
@@ -144,6 +146,18 @@ export async function mutateHubConfig(
       continue;
     }
 
+    // A holder that outlives LOCK_STALE_MS has its lock reclaimed by a waiter,
+    // which then writes its own. The token tells the two apart, so release
+    // removes only a lock this call still owns, never the waiter's.
+    const token = `${process.pid.toString()}:${randomBytes(8).toString('hex')}`;
+    try {
+      await handle.writeFile(token, 'utf8');
+    } catch (err) {
+      await handle.close();
+      await unlink(lockPath).catch(() => undefined);
+      throw err;
+    }
+
     try {
       const current = await loadHubConfig(filePath);
       const next = await fn(current);
@@ -151,7 +165,12 @@ export async function mutateHubConfig(
       return next;
     } finally {
       await handle.close();
-      await unlink(lockPath).catch(() => undefined);
+      await releaseLock(lockPath, token);
     }
   }
+}
+
+async function releaseLock(lockPath: string, token: string): Promise<void> {
+  const owner = await readFile(lockPath, 'utf8').catch(() => undefined);
+  if (owner === token) await unlink(lockPath).catch(() => undefined);
 }

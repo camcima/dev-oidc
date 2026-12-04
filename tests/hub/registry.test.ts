@@ -151,6 +151,24 @@ describe('TenantRegistry.reconcile', () => {
     expect(reg.get('b')).toBeUndefined();
     expect(reg.get('c')?.status).toBe('active');
   });
+
+  it('keeps the running tenant when hub.json respells the same config file', async () => {
+    // Re-activating would mint a new generated key and drop pending logins,
+    // so a different spelling of the same file must not count as a change.
+    const reg = createTenantRegistry({ publicUrl: 'http://localhost:8095' });
+    const cfgPath = tmpProjectConfig();
+    // Built by hand: path.join would normalize the `..` segment away.
+    const dir = path.dirname(cfgPath);
+    const respelled = `${dir}${path.sep}..${path.sep}${path.basename(dir)}${path.sep}dev-oidc.config.json`;
+
+    await reg.reconcile([{ slug: 'app', configPath: cfgPath, enabled: true }]);
+    const before = reg.get('app');
+    expect(before?.status).toBe('active');
+
+    await reg.reconcile([{ slug: 'app', configPath: respelled, enabled: true }]);
+    expect(reg.get('app')).toBe(before);
+    await reg.closeAll();
+  });
 });
 
 describe('TenantRegistry isolation under concurrent add/remove', () => {
