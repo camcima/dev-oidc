@@ -11,6 +11,7 @@ import type { HubTenantEntry } from '@/hub/schema.js';
 import type { ActiveTenantState, TenantState } from '@/hub/tenant-state.js';
 import { computeIssuer } from '@/hub/issuer.js';
 import { createLogger, type DevOidcLogger } from '@/logger.js';
+import { canonicalPath } from '@/shared/canonical-path.js';
 import { createKeyedMutex } from '@/shared/keyed-mutex.js';
 
 export type TenantRegistryEventMap = {
@@ -238,9 +239,17 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
     // 'error' state on every reconcile so that fixing the project config
     // and re-saving hub.json (or any other reconcile trigger) brings the
     // tenant back without forcing the user to unregister + register.
+    // Paths are compared by file identity, as the hub schema does: a respelled
+    // path to the same file (a `..` segment, a symlinked directory) is not a
+    // change, and re-activating would mint a new generated key and drop
+    // pending logins and codes.
     for (const entry of incomingEnabled) {
       const existing = tenants.get(entry.slug);
-      if (!existing || existing.configPath !== entry.configPath || existing.status === 'error') {
+      if (
+        !existing ||
+        canonicalPath(existing.configPath) !== canonicalPath(entry.configPath) ||
+        existing.status === 'error'
+      ) {
         await registry.add(entry);
       }
     }

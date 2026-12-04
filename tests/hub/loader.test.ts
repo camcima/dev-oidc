@@ -244,6 +244,22 @@ describe('mutateHubConfig', () => {
     expect(calls).toBe(1);
   });
 
+  it('leaves a lock alone that another process took over while the mutator ran', async () => {
+    // A mutator that outlives the stale threshold has its lock reclaimed by a
+    // waiter. Releasing must not delete the waiter's lock, or a third process
+    // could enter alongside it.
+    const tmp = makeTmpDir('dev-oidc-stolen-');
+    const filePath = path.join(tmp, 'hub.json');
+    const lockPath = `${filePath}.lock`;
+
+    await mutateHubConfig(filePath, (cur) => {
+      writeFileSync(lockPath, 'another process');
+      return cur;
+    });
+
+    expect(readFileSync(lockPath, 'utf8')).toBe('another process');
+  });
+
   it('times out when a stale lock cannot be removed', async () => {
     const tmp = makeTmpDir('dev-oidc-lockdir-');
     const filePath = path.join(tmp, 'hub.json');
