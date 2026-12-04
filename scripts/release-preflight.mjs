@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Release preflight: fail fast when the GitHub Release step cannot succeed.
 //
-// .release-it.json sets `github.release: true`, but release-it does NOT fail
+// .release-it.cjs sets `github.release: true`, but release-it does NOT fail
 // when its token env var is absent — it warns and falls back to a "web"
 // release. In --ci mode that fallback only marks a generated web-form URL as
 // released; it never calls the API, so npm publish + tag push still happen and
@@ -23,7 +23,7 @@ console.error(
   [
     `release preflight: ${TOKEN_REF} is not set.`,
     '',
-    '.release-it.json has github.release enabled, but without a token release-it',
+    '.release-it.cjs has github.release enabled, but without a token release-it',
     'silently falls back to a no-op web release and the GitHub Release is never',
     'created. Export a token before releasing, e.g.:',
     '',
