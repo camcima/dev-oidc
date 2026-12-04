@@ -170,7 +170,7 @@ docker run --rm -p 127.0.0.1:8095:8095 \
 - `-p 127.0.0.1:8095:8095` publishes the port on your machine only. Keep the `127.0.0.1:` prefix: the admin API has no login, and the image sets `DEV_OIDC_ADMIN_ALLOW_REMOTE=1` because Docker traffic never arrives from loopback, so the port mapping is what keeps other machines out. Containers on the same compose network reach dev-oidc by service name either way.
 - `/data` — optional persistent volume for the signing key (see [Signing-key persistence](#signing-key-persistence)).
 
-The image listens on port `8095` inside the container. If you map it to a different host port (e.g. `-p 127.0.0.1:9000:8095`), pass `-e DEV_OIDC_PUBLIC_URL=http://localhost:9000` so the issuer dev-oidc advertises in discovery matches the URL relying parties actually call. The image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` only fits the `8095:8095` mapping.
+The image listens on port `8095` inside the container. If you map it to a different host port (e.g. `-p 127.0.0.1:9000:8095`), pass `-e DEV_OIDC_PUBLIC_URL=http://localhost:9000` so the issuer dev-oidc advertises in discovery matches the URL relying parties actually call. The image's default `DEV_OIDC_PUBLIC_URL=http://localhost:8095` only fits the `8095:8095` mapping. With TLS enabled (`--tls` or `--tls-cert`/`--tls-key` in `command:`), an `http://` value from `DEV_OIDC_PUBLIC_URL` is advertised as `https://` with the same host and port, and a warning is logged. An explicit `--public-url http://…` is kept as given, with a warning.
 
 ---
 
