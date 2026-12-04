@@ -367,7 +367,7 @@ Rotate the key by either changing the `kid` (dev-oidc will refuse to load a file
 - `"oid"` — Entra / Azure AD convention. If your backend expects `oid`, set this.
 - Anything else — for custom integrations. The profile's `id` still lands in `sub` too; `subjectClaim` just adds an alias.
 
-Everything in `profile.claims` is merged into the issued JWT verbatim, except these reserved names, which dev-oidc manages itself: `sub`, `name`, `given_name`, `family_name`, `picture`, `locale`, `email`, `email_verified`, `hd`, `iat`, `exp`, `iss`, `aud`, `nonce`, `azp`, `at_hash`, `auth_time`, `scope`, `gty`, and the configured `subjectClaim`.
+Everything in `profile.claims` is merged into the issued JWT verbatim, except these reserved names, which dev-oidc manages itself: `sub`, `name`, `given_name`, `family_name`, `picture`, `locale`, `email`, `email_verified`, `hd`, `iat`, `exp`, `nbf`, `jti`, `iss`, `aud`, `nonce`, `azp`, `at_hash`, `auth_time`, `scope`, `gty`, and the configured `subjectClaim`.
 
 ### Confidential clients
 
@@ -460,6 +460,10 @@ The authorization-code flow uses **PKCE with S256**. No implicit flow. Client se
 **Token responses** carry `Cache-Control: no-store` and `Pragma: no-cache`, including errors (RFC 6749 §5.1).
 
 **UserInfo** serves only tokens issued to a person. `client_credentials` access tokens carry `gty: "client-credentials"` and are rejected with `invalid_token`, even when the client id matches a profile id.
+
+**Logout.** When `client_id` or `id_token_hint` is sent, `post_logout_redirect_uri` must be registered for that client. When both are sent, the hint must have been issued to that `client_id` (RP-Initiated Logout 1.0 §2), or the request is answered with `400 invalid_request`. A repeated or empty `client_id` is rejected the same way.
+
+**Size limits.** `state`, `nonce` and `scope` on `/authorize` are limited to 4096 characters each (`invalid_request` beyond that), and `POST /authorize` and `POST /authorize/complete` bodies to 64 KiB.
 
 **Silent renew.** dev-oidc keeps no browser session, so `prompt=none` answers `error=login_required` immediately rather than rendering a login page into a hidden iframe. Relying parties fall back to an interactive redirect.
 

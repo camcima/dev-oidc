@@ -130,6 +130,22 @@ describe('client_credentials grant', () => {
     await app.close();
   });
 
+  it('always allows openid alongside allowedScopes, as /authorize does', async () => {
+    const { app } = await buildApp([
+      client({ clientSecret: 's3cret', allowedScopes: ['api.read'] }),
+    ]);
+    const res = await post(app, {
+      grant_type: 'client_credentials',
+      client_id: 'my-app',
+      client_secret: 's3cret',
+      scope: 'openid api.read',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().id_token).toBeUndefined();
+    await app.close();
+  });
+
   it('does not require the openid scope, since no user is involved', async () => {
     const { app } = await buildApp([client({ clientSecret: 's3cret' })]);
     const res = await post(app, {
@@ -239,6 +255,60 @@ describe('Basic auth credentials are form-urlencoded (RFC 6749 2.3.1)', () => {
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
         authorization: basicHeader('my-app', SECRET),
+      },
+      payload: new URLSearchParams({ grant_type: 'client_credentials' }).toString(),
+    });
+    expect(res.statusCode).toBe(200);
+    await app.close();
+  });
+
+  it('reports an empty Basic password plus a body secret as a conflict', async () => {
+    const { app } = await buildApp([client({ clientSecret: SECRET })]);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/token',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        authorization: basicHeader('my-app', ''),
+      },
+      payload: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_secret: SECRET,
+      }).toString(),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('invalid_request');
+    await app.close();
+  });
+
+  for (const id of ['svc+worker', 'svc%2Fworker']) {
+    it(`accepts an unencoded Basic client id containing "${id.includes('+') ? '+' : '%XX'}"`, async () => {
+      // curl -u and many HTTP clients send the id as-is rather than
+      // form-urlencoded, so decoding alone could never find this client.
+      const { app } = await buildApp([client({ clientId: id, clientSecret: 's3cret' })]);
+      const res = await app.inject({
+        method: 'POST',
+        url: '/token',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          authorization: basicHeader(id, 's3cret'),
+        },
+        payload: new URLSearchParams({ grant_type: 'client_credentials' }).toString(),
+      });
+      expect(res.statusCode).toBe(200);
+      await app.close();
+    });
+  }
+
+  it('accepts the same client id when it is form-urlencoded in the header', async () => {
+    const id = 'svc+worker';
+    const { app } = await buildApp([client({ clientId: id, clientSecret: 's3cret' })]);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/token',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        authorization: basicHeader(encodeURIComponent(id), 's3cret'),
       },
       payload: new URLSearchParams({ grant_type: 'client_credentials' }).toString(),
     });

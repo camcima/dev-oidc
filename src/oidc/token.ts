@@ -29,7 +29,14 @@ function s256(input: string): string {
 }
 
 interface ExtractedCreds {
-  clientId?: string;
+  /**
+   * Candidate client ids, in lookup order. A Basic id is offered decoded
+   * first, as RFC 6749 §2.3.1 specifies, then raw, because `curl -u` and many
+   * HTTP clients do not encode it: decoding alone meant an id containing '+'
+   * or '%XX' could never authenticate. A body id was already decoded by the
+   * parser and agrees with one of the Basic readings, so it is used alone.
+   */
+  clientIds: string[];
   /**
    * Candidate secrets to test. RFC 6749 §2.3.1 says Basic-auth credentials are
    * form-urlencoded before base64, and spec-conformant clients encode them —
@@ -77,14 +84,27 @@ function extractClientCredentials(request: FastifyRequest, body: TokenBody): Ext
   // the same client are not mistaken for a conflict.
   const basicIdDecoded = basicId === undefined ? undefined : (formUrlDecode(basicId) ?? basicId);
   if (basicId && formId && basicId !== formId && basicIdDecoded !== formId) {
-    return { conflict: true, secrets: [] };
+    return { conflict: true, clientIds: [], secrets: [] };
   }
-  if (basicSecret && formSecret && !candidates(basicSecret).includes(formSecret)) {
-    return { conflict: true, secrets: [] };
+  // Presence, not truthiness: an empty Basic password next to a body secret
+  // is still two disagreeing credentials, and reporting it as a bad secret
+  // (401) hid the actual mistake.
+  if (
+    basicSecret !== undefined &&
+    formSecret !== undefined &&
+    !candidates(basicSecret).includes(formSecret)
+  ) {
+    return { conflict: true, clientIds: [], secrets: [] };
+  }
+
+  let clientIds: string[] = [];
+  if (formId) clientIds = [formId];
+  else if (basicId !== undefined && basicIdDecoded !== undefined) {
+    clientIds = basicIdDecoded === basicId ? [basicId] : [basicIdDecoded, basicId];
   }
 
   return {
-    clientId: basicIdDecoded ?? formId,
+    clientIds,
     secrets:
       basicSecret !== undefined
         ? candidates(basicSecret)
@@ -131,7 +151,7 @@ export function registerToken(app: FastifyInstance, deps: TokenDeps): void {
         error_description: 'client credentials disagree between Authorization header and body',
       });
     }
-    if (!creds.clientId) {
+    if (creds.clientIds.length === 0) {
       return reply.code(400).send({
         error: 'invalid_request',
         error_description: 'client_id required',
@@ -139,7 +159,9 @@ export function registerToken(app: FastifyInstance, deps: TokenDeps): void {
     }
 
     const config = tenant.runtime.get();
-    const client = config.clients.find((c) => c.clientId === creds.clientId);
+    const client = creds.clientIds
+      .map((id) => config.clients.find((c) => c.clientId === id))
+      .find((c) => c !== undefined);
     if (!client) {
       return reply
         .code(401)
@@ -158,7 +180,7 @@ export function registerToken(app: FastifyInstance, deps: TokenDeps): void {
 
     // Override body.client_id with the verified id, in case the body field
     // was missing but Basic auth supplied it.
-    body.client_id = creds.clientId;
+    body.client_id = client.clientId;
 
     switch (body.grant_type) {
       case 'authorization_code':
@@ -255,6 +277,8 @@ async function handleRefreshGrant(
       .send({ error: 'invalid_grant', error_description: 'profile no longer exists' });
   }
 
+  // No nonce on purpose: OIDC Core §12.2 says an ID token from a refresh
+  // SHOULD NOT carry one. Scanners that flag its absence are mistaken.
   return issueTokenSet(tenant, profile, record.clientId, '', record.scope, record.authTime, reply);
 }
 
@@ -279,7 +303,9 @@ async function handleClientCredentialsGrant(
   const scope = body.scope ?? '';
   const scopeTokens = scope.split(/\s+/).filter(Boolean);
   if (client.allowedScopes) {
-    const allowed = new Set(client.allowedScopes);
+    // openid is always allowed, as on /authorize and as the README promises.
+    // It is harmless here: this grant never issues an ID token.
+    const allowed = new Set(['openid', ...client.allowedScopes]);
     const denied = scopeTokens.filter((s) => !allowed.has(s));
     if (denied.length > 0) {
       return reply.code(400).send({

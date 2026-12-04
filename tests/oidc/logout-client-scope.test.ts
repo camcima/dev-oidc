@@ -102,6 +102,57 @@ describe('logout redirect scoped to the requesting client', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('rejects a repeated client_id instead of ignoring it', async () => {
+    const app = buildApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: `/logout?client_id=app-a&client_id=app-b&post_logout_redirect_uri=${encodeURIComponent(APP_B)}`,
+    });
+    await app.close();
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      error: 'invalid_request',
+      error_description: 'client_id must be a single string value',
+    });
+  });
+
+  it('rejects an empty client_id instead of ignoring it', async () => {
+    const res = await logout({ client_id: '', post_logout_redirect_uri: APP_B });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: 'invalid_request' });
+  });
+
+  it('rejects an id_token_hint issued to a different client than client_id', async () => {
+    const hint = await idTokenFor('app-b');
+    const res = await logout({
+      client_id: 'app-a',
+      id_token_hint: hint,
+      post_logout_redirect_uri: APP_A,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: 'invalid_request' });
+  });
+
+  it('rejects an undecodable id_token_hint even when client_id is given', async () => {
+    const res = await logout({
+      client_id: 'app-a',
+      id_token_hint: 'garbage',
+      post_logout_redirect_uri: APP_A,
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('accepts client_id with a matching id_token_hint', async () => {
+    const hint = await idTokenFor('app-a');
+    const res = await logout({
+      client_id: 'app-a',
+      id_token_hint: hint,
+      post_logout_redirect_uri: APP_A,
+    });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(APP_A);
+  });
+
   it('still accepts any registered URI when neither client_id nor id_token_hint is sent', async () => {
     const res = await logout({ post_logout_redirect_uri: APP_B });
     expect(res.statusCode).toBe(302);
