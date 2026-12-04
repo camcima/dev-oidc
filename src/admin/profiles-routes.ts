@@ -2,7 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { parseConfig, readConfigDocument, type ConfigDocument } from '@/config/loader.js';
 import { withConfigLock } from '@/config/mutex.js';
-import { ConfigNotWritableError, detectJsonFormat, writeConfigFile } from '@/config/writer.js';
+import {
+  ConfigChangedError,
+  ConfigNotWritableError,
+  detectJsonFormat,
+  writeConfigFile,
+} from '@/config/writer.js';
 import { profileDescription, type Config } from '@/config/schema.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import { httpUrl } from '@/shared/url-schema.js';
@@ -158,6 +163,9 @@ async function withFreshConfig(
       if (err instanceof EditRejectedError) {
         return reply.code(400).send({ error: 'invalid_input', details: err.message });
       }
+      if (err instanceof ConfigChangedError) {
+        return reply.code(409).send({ error: 'config_changed', error_description: err.message });
+      }
       if (!(err instanceof ConfigNotWritableError)) throw err;
       return reply.code(503).send({ error: 'config_not_writable', error_description: err.message });
     }
@@ -182,7 +190,11 @@ async function commit(
   } catch (err) {
     throw new EditRejectedError(err instanceof Error ? err.message : String(err));
   }
-  await writeConfigFile(tenant.configPath, document, detectJsonFormat(current.text));
+  // Saved only if the file still holds what was read: another process may
+  // have written it since, and its edit must not be silently replaced.
+  await writeConfigFile(tenant.configPath, document, detectJsonFormat(current.text), {
+    expectedText: current.text,
+  });
   // The file may carry a signingKey edited on disk, but the key material is
   // fixed when the tenant starts. Publishing the key in use keeps the runtime
   // truthful, so the watcher's reload still sees the change and warns that it
