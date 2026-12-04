@@ -1,0 +1,23 @@
+src/config/runtime.ts
+  s_67f1d39759a59b::t_9b89262bf78b23 9-10
+tests/hub/server-config-warning.test.ts
+  s_67f1d39759a59b::t_98cac9a9823146 1-91
+src/hub/server.ts
+  s_67f1d39759a59b::t_9b89262bf78b23 11,142-147,154-158,160,164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e7a75da4cbb42ee404db671382175ee43e06ff27",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
