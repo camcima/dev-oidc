@@ -167,6 +167,51 @@ describe('pickRedirectHost', () => {
     ).toBe('idp.example.test:8095');
   });
 
+  // A Host header without a port means port 80 to the client, but the
+  // redirect target is https://, so echoing it sent the client to 443
+  // instead of the port dev-oidc listens on.
+  it('adds the listen port when the Host header matches the listen host without one', () => {
+    expect(
+      pickRedirectHost({
+        requestHost: '127.0.0.1',
+        publicUrl: undefined,
+        listenHost: '127.0.0.1',
+        listenPort: 8095,
+      }),
+    ).toBe('127.0.0.1:8095');
+    expect(
+      pickRedirectHost({
+        requestHost: '[::1]',
+        publicUrl: undefined,
+        listenHost: '::1',
+        listenPort: 8095,
+      }),
+    ).toBe('[::1]:8095');
+  });
+
+  it('uses the publicUrl authority when the Host header names its host without the port', () => {
+    expect(
+      pickRedirectHost({
+        requestHost: 'idp.example.test',
+        publicUrl: 'https://idp.example.test:8443',
+        listenHost: '0.0.0.0',
+        listenPort: 8095,
+      }),
+    ).toBe('idp.example.test:8443');
+  });
+
+  it('keeps a port-less publicUrl authority, which is on the default https port', () => {
+    // Behind a TLS-terminating proxy the public authority has no port.
+    expect(
+      pickRedirectHost({
+        requestHost: 'idp.example.test',
+        publicUrl: 'https://idp.example.test',
+        listenHost: '127.0.0.1',
+        listenPort: 8095,
+      }),
+    ).toBe('idp.example.test');
+  });
+
   it('ignores an unparseable publicUrl gracefully', () => {
     expect(
       pickRedirectHost({

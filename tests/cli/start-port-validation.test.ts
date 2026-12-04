@@ -108,3 +108,22 @@ describe('dev-oidc start --port validation', () => {
     expect(result.stderr).toContain('--port');
   });
 });
+
+describe('dev-oidc start --config validation', () => {
+  // An empty --config used to be falsy, so the CLI quietly started hub mode
+  // (the opposite of what the flag asks for) instead of reporting the typo.
+  it.each(['', '   '])('rejects --config %j instead of starting hub mode', async (value) => {
+    const createHubServer = vi.fn(async () => {
+      throw new Error('hub mode must not start');
+    });
+    vi.doMock('@/hub/server.js', () => ({ createHubServer }));
+    try {
+      const result = await runCli(['start', `--config=${value}`]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain('--config requires a path');
+      expect(createHubServer).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('@/hub/server.js');
+    }
+  });
+});

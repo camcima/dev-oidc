@@ -80,10 +80,14 @@ export function deriveDefaultPublicUrl(input: {
  *
  * Strategy:
  *   - If the request's Host header matches the configured publicUrl host or
- *     the listen host:port, echo it (preserves operator-chosen aliases like
- *     `idp.example.test:8095`).
+ *     the listen host, redirect to that authority (preserves operator-chosen
+ *     aliases like `idp.example.test:8095`).
  *   - Otherwise, fall back to the publicUrl host or listenHost:listenPort —
  *     values dev-oidc owns and trusts.
+ *
+ * A Host header without a port is never echoed as is: the client would read
+ * `https://host/` as port 443, not the port dev-oidc listens on. It maps to
+ * the listen host:port, or to the publicUrl authority when it names that.
  */
 export function pickRedirectHost(input: {
   requestHost: string | undefined;
@@ -91,24 +95,27 @@ export function pickRedirectHost(input: {
   listenHost: string;
   listenPort: number;
 }): string {
-  const allowed = new Set<string>();
+  // Accepted Host header → authority to redirect to.
+  const allowed = new Map<string, string>();
   if (!isBindAllHost(input.listenHost)) {
-    allowed.add(formatHostPort(input.listenHost, input.listenPort));
-    allowed.add(formatHost(input.listenHost));
+    const listenAuthority = formatHostPort(input.listenHost, input.listenPort);
+    allowed.set(listenAuthority, listenAuthority);
+    allowed.set(formatHost(input.listenHost), listenAuthority);
   }
   let publicHost: string | undefined;
   if (input.publicUrl) {
     try {
       const u = new URL(input.publicUrl);
       publicHost = u.host;
-      allowed.add(u.host);
-      allowed.add(u.hostname);
+      allowed.set(u.host, u.host);
+      allowed.set(u.hostname, u.host);
     } catch {
       // ignore unparseable publicUrl
     }
   }
-  if (input.requestHost && allowed.has(input.requestHost)) {
-    return input.requestHost;
+  const matched = input.requestHost ? allowed.get(input.requestHost) : undefined;
+  if (matched !== undefined) {
+    return matched;
   }
   if (publicHost) return publicHost;
   return isBindAllHost(input.listenHost)
