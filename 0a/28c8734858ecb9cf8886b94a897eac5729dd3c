@@ -1,0 +1,30 @@
+src/hub/registry.ts
+  s_67f1d39759a59b::t_c6ecb6d0f78343 7,110-112,116,118
+src/oidc/codes.ts
+  s_67f1d39759a59b::t_e7a9425273403b 2-7,39-40,98-99,115-116
+src/server.ts
+  s_67f1d39759a59b::t_c6ecb6d0f78343 18,82-83,87,89
+src/oidc/pending.ts
+  s_67f1d39759a59b::t_e7a9425273403b 2-7,29-30,46-47
+tests/oidc/eviction-warning.test.ts
+  s_67f1d39759a59b::t_b5dc66246e2cb0 138-177
+  s_67f1d39759a59b::t_c9a174a97d537c 1-137
+src/oidc/expiring-map.ts
+  s_67f1d39759a59b::t_e7a9425273403b 1-2,15-19,21,26,31,33-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a28c8734858ecb9cf8886b94a897eac5729dd3c",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
