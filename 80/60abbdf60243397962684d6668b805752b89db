@@ -1,0 +1,29 @@
+tests/admin/profiles-routes-changed.test.ts
+  s_67f1d39759a59b::t_8bbfabd7912b7b 1-84
+src/config/writer.ts
+  s_67f1d39759a59b::t_513fcabdaababb 2,24-60,107,123,130
+src/admin/profiles-routes.ts
+  s_67f1d39759a59b::t_513fcabdaababb 5-10,166-168,193-197
+tests/config/writer.test.ts
+  s_67f1d39759a59b::t_8bbfabd7912b7b 4,71-93
+  s_67f1d39759a59b::t_513fcabdaababb 1
+  s_67f1d39759a59b::t_0d5fce7c9c5858 94
+README.md
+  s_67f1d39759a59b::t_dc1acbcddd0b6e 479
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8060abbdf60243397962684d6668b805752b89db",
+  "prompts": {},
+  "sessions": {
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
