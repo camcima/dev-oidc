@@ -1,10 +1,30 @@
 import { readFile } from 'node:fs/promises';
 import { ConfigSchema, type Config } from '@/config/schema.js';
 
-export async function loadConfig(filePath: string): Promise<Config> {
-  let raw: string;
+/**
+ * A config file as written and as parsed. Admin edits change `document`, the
+ * user's own JSON, so writing it back keeps their layout and leaves out the
+ * defaults that `config` fills in.
+ */
+export interface ConfigDocument {
+  text: string;
+  document: unknown;
+  config: Config;
+}
+
+/** Validates a parsed JSON document exactly as loading the file would. */
+export function parseConfig(document: unknown): Config {
+  const result = ConfigSchema.safeParse(document);
+  if (!result.success) {
+    throw new Error(`dev-oidc: config validation failed:\n${result.error.message}`);
+  }
+  return result.data;
+}
+
+export async function readConfigDocument(filePath: string): Promise<ConfigDocument> {
+  let text: string;
   try {
-    raw = await readFile(filePath, 'utf8');
+    text = await readFile(filePath, 'utf8');
   } catch (error) {
     const nodeError = error as NodeJS.ErrnoException;
     if (nodeError.code === 'ENOENT') {
@@ -13,18 +33,17 @@ export async function loadConfig(filePath: string): Promise<Config> {
     throw error;
   }
 
-  let parsed: unknown;
+  let document: unknown;
   try {
-    parsed = JSON.parse(raw);
+    document = JSON.parse(text);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`dev-oidc: invalid JSON in ${filePath}: ${message}`, { cause: error });
   }
 
-  const result = ConfigSchema.safeParse(parsed);
-  if (!result.success) {
-    throw new Error(`dev-oidc: config validation failed:\n${result.error.message}`);
-  }
+  return { text, document, config: parseConfig(document) };
+}
 
-  return result.data;
+export async function loadConfig(filePath: string): Promise<Config> {
+  return (await readConfigDocument(filePath)).config;
 }

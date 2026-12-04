@@ -124,6 +124,7 @@ export function isLoopbackAddress(address: string | undefined): boolean {
  *   request's origin: scheme, host and port. A header that is present but
  *   does not parse is rejected too. Requests without either header, like
  *   curl's, are allowed.
+ * - Clickjacking: every admin response forbids framing.
  *
  * OIDC routes (discovery, jwks, authorize, token, logout) are intentionally
  * not protected — RP SPAs need cross-origin access to them.
@@ -140,6 +141,11 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
     // under /admin are still covered.
     const isAdmin = isAdminPath(req.routeOptions.url) || isAdminPath(decodedPath(req.url));
     if (!isAdmin) return;
+
+    // The admin UI edits config with a click, so no other page may frame it
+    // (clickjacking). Set before the checks below so rejections carry them too.
+    void reply.header('X-Frame-Options', 'DENY');
+    void reply.header('Content-Security-Policy', "frame-ancestors 'none'");
 
     if (!allowRemote && !isLoopbackAddress(req.socket.remoteAddress)) {
       void reply.code(403).send({

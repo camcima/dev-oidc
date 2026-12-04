@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeConfigFile } from '@/config/writer.js';
@@ -50,5 +50,21 @@ describe('writeConfigFile', () => {
 
     await expect(writeConfigFile(file, bad as unknown as Config)).rejects.toThrow();
     expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it('writes through a symlinked config instead of replacing the link', async () => {
+    // The write lock follows the link (it keys on the real file), so the write
+    // must too: renaming onto the link left the real file stale and turned
+    // the link into an unrelated regular file.
+    const realDir = makeTmpDir('dev-oidc-writer-real-');
+    const real = path.join(realDir, 'real.json');
+    writeFileSync(real, '{"placeholder":true}');
+    const link = path.join(dir, 'linked.json');
+    symlinkSync(real, link);
+
+    await writeConfigFile(link, baseConfig());
+
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(readFileSync(real, 'utf8')).signingKey.kid).toBe('k1');
   });
 });
