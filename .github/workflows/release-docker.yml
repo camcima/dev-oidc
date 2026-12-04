@@ -126,6 +126,17 @@ jobs:
           else
             TAG="$REF_NAME"
           fi
+          # The tag ends up in $GITHUB_OUTPUT and in image tags, and a manual
+          # run passes it in as free text. Accept only a version tag, so a
+          # newline cannot forge extra outputs and a branch name cannot be
+          # published as an image version.
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            # Echoed with anything unusual replaced, so the message itself
+            # cannot start a new workflow command on a second line.
+            SHOWN="${TAG//[^0-9A-Za-z._\/-]/?}"
+            echo "::error::'${SHOWN}' is not a version tag (expected v<major>.<minor>.<patch>, optionally followed by -<prerelease>)"
+            exit 1
+          fi
           VERSION="${TAG#v}"
           REPO="ghcr.io/${REPOSITORY}"
           TAGS="${REPO}:${VERSION}"
