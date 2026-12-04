@@ -1,7 +1,7 @@
-import { lstatSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { writeConfigFile } from '@/config/writer.js';
+import { ConfigChangedError, writeConfigFile } from '@/config/writer.js';
 import type { Config } from '@/config/schema.js';
 import { makeTmpDir } from '../shared/tmp-dir.js';
 
@@ -66,5 +66,29 @@ describe('writeConfigFile', () => {
 
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect(JSON.parse(readFileSync(real, 'utf8')).signingKey.kid).toBe('k1');
+  });
+});
+
+// Admin edits read the file, change one profile and write it back. Another
+// process (an editor, a second dev-oidc) writing in between used to be
+// silently overwritten; the write now fails instead.
+describe('writeConfigFile with an expected current text', () => {
+  const dir = makeTmpDir('dev-oidc-writer-cas-');
+
+  it('writes when the file still holds the text that was read', async () => {
+    const file = path.join(dir, 'same.json');
+    writeFileSync(file, '{"read":true}\n');
+    await writeConfigFile(file, { written: true }, undefined, { expectedText: '{"read":true}\n' });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ written: true });
+  });
+
+  it('throws ConfigChangedError and keeps the newer file when it changed since the read', async () => {
+    const file = path.join(dir, 'changed.json');
+    writeFileSync(file, '{"edited":"elsewhere"}\n');
+    await expect(
+      writeConfigFile(file, { written: true }, undefined, { expectedText: '{"read":true}\n' }),
+    ).rejects.toBeInstanceOf(ConfigChangedError);
+    expect(readFileSync(file, 'utf8')).toBe('{"edited":"elsewhere"}\n');
+    expect(readdirSync(dir).filter((f) => f.includes('.tmp'))).toEqual([]);
   });
 });
