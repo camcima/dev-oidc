@@ -1,0 +1,77 @@
+tests/cli/start-tls.test.ts
+  s_67f1d39759a59b::t_4d1e8bb38033b9 87-112
+docs/tls.md
+  s_67f1d39759a59b::t_2f354b43358c4f 164,168
+  s_67f1d39759a59b::t_a733106c7d3c60 114,118
+  s_67f1d39759a59b::t_9f76780b812ff4 33,35
+  s_67f1d39759a59b::t_12320915e704c3 182
+  s_67f1d39759a59b::t_96a174fad72912 43
+  s_67f1d39759a59b::t_3cf6fac7d9bda5 169
+src/shared/paths.ts
+  s_67f1d39759a59b::t_52c062626ec70b 26-52
+  s_67f1d39759a59b::t_a76f549724867c 1
+tests/shared/paths.test.ts
+  s_67f1d39759a59b::t_266304a1ada46c 4-9
+  s_67f1d39759a59b::t_1d55c50ed73ee2 73-126
+tests/server/mkcert.test.ts
+  s_67f1d39759a59b::t_5830ddb2724bb7 51-61,68,70,74-75,84
+  s_67f1d39759a59b::t_10723df959ceea 115-117,121
+  s_67f1d39759a59b::t_1bb96aeb2d94a7 201,206-209,211-222
+  s_67f1d39759a59b::t_7d8d8cc0da1102 223,256-275
+  s_67f1d39759a59b::t_837db3d88177e5 133-142
+  s_67f1d39759a59b::t_c93872f99fc27c 227
+  s_67f1d39759a59b::t_fc916ad39e9a3d 159,183,210
+  s_67f1d39759a59b::t_2c659ab4835e8c 1
+  s_67f1d39759a59b::t_0e7354256ae039 93-94,103
+  s_67f1d39759a59b::t_e189024a0fde20 243
+  s_3aa492c13d3dc2::t_f04c4ad5238f1e 224
+tests/hub/schema.test.ts
+  s_67f1d39759a59b::t_51a511c60a0d63 256-294
+tests/server/mkcert-lookup.test.ts
+  s_67f1d39759a59b::t_5628cc7f179a01 1-28,30-40,42-108
+  s_67f1d39759a59b::t_ac6ac26bd688d8 29
+  s_67f1d39759a59b::t_70ac6fefa4b79e 41
+src/hub/schema.ts
+  s_67f1d39759a59b::t_3aaf92ade4e3b3 4
+  s_67f1d39759a59b::t_2de2064b5eeeb9 50-58
+  s_67f1d39759a59b::t_34d55db2dfafb9 86-92
+src/server/tls-loader.ts
+  s_67f1d39759a59b::t_54b734e2f869ec 4
+  s_67f1d39759a59b::t_87a0b42e46bc0d 98-107
+tests/server/tls-loader.test.ts
+  s_67f1d39759a59b::t_cc4938efc580f6 190-226
+src/cli.ts
+  s_67f1d39759a59b::t_a41097c3b4a6be 8
+  s_67f1d39759a59b::t_240589e962bf73 179-194
+src/server/mkcert.ts
+  s_67f1d39759a59b::t_2489399521b915 113-114
+  s_67f1d39759a59b::t_0a538b7cb9af55 2
+  s_67f1d39759a59b::t_910bb5f106940d 156-157
+  s_67f1d39759a59b::t_7740bbeceefeec 125-129,131-136
+  s_67f1d39759a59b::t_4f20dee389c9e7 171-173,179
+  s_67f1d39759a59b::t_05fd6e3a9245fb 40-47,49-52,54-100,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "85164dac280619782572d515368ff555166af018",
+  "prompts": {},
+  "sessions": {
+    "s_3aa492c13d3dc2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb5948fa-3dfe-4bd5-adad-5c217ffa59e6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    },
+    "s_67f1d39759a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17fc8f94-49e6-4bd0-9c3b-12d1af76ba9f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
