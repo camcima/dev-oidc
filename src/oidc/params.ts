@@ -10,7 +10,8 @@
  * rejected here, and the caller decides how to deliver the error.
  */
 export type ParamsResult<K extends string> =
-  { ok: true; params: Partial<Record<K, string>> } | { ok: false; invalid: K };
+  | { ok: true; params: Partial<Record<K, string>> }
+  | { ok: false; invalid: K };
 
 export function readParams<K extends string>(
   source: unknown,

@@ -6,8 +6,8 @@
     "auth",
     "auth-server",
     "authentication",
-    "developer-tools",
     "dev",
+    "developer-tools",
     "development",
     "identity-provider",
     "idp",
@@ -28,24 +28,27 @@
     "testing-tools"
   ],
   "homepage": "https://github.com/camcima/dev-oidc#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/camcima/dev-oidc.git"
-  },
   "bugs": {
     "url": "https://github.com/camcima/dev-oidc/issues"
   },
   "license": "MIT",
   "author": "dev-oidc contributors",
-  "publishConfig": {
-    "access": "public"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/camcima/dev-oidc.git"
   },
-  "type": "module",
-  "main": "./dist/index.cjs",
-  "types": "./dist/index.d.ts",
   "bin": {
     "dev-oidc": "./dist/cli.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "import": {
@@ -59,14 +62,8 @@
     },
     "./package.json": "./package.json"
   },
-  "files": [
-    "dist",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE"
-  ],
-  "engines": {
-    "node": ">=22.0.0"
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",
@@ -111,6 +108,9 @@
     "tsx": "^4.23.1",
     "typescript": "^6.0.3",
     "vitest": "^5.0.1"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   },
   "packageManager": "pnpm@11.29.0"
 }
