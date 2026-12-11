@@ -1,11 +1,26 @@
 # syntax=docker/dockerfile:1.6
-FROM node:22-alpine AS builder
+# pnpm comes from corepack, at the version package.json pins in packageManager.
+# Only the builder and deps stages have it; the runtime image ships no pnpm.
+# Node 25 and later no longer bundle corepack: when the base image moves past
+# Node 24, add `npm install -g corepack` before `corepack enable`.
+FROM node:22-alpine AS pnpm
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# pnpm-workspace.yaml carries the overrides that --frozen-lockfile checks.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Fetch pnpm once here rather than in each stage below.
+RUN corepack enable && corepack install
+
+FROM pnpm AS builder
+RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.json tsconfig.build.json tsup.config.ts ./
 COPY src ./src
-RUN npm run build
+RUN pnpm run build
+
+# Production dependencies only, installed apart so the runtime stage can copy
+# node_modules without pnpm or its store.
+FROM pnpm AS deps
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
@@ -51,8 +66,8 @@ RUN apk add --no-cache ca-certificates && \
     chmod +x /usr/local/bin/mkcert && \
     { /usr/local/bin/mkcert -version 2>/dev/null || /usr/local/bin/mkcert --help >/dev/null; }
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts
+COPY package.json pnpm-lock.yaml ./
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 # Create /data (for file-backed signing key persistence) and give it to
 # `node` so anonymous/named volumes mounted here are owned by the runtime
