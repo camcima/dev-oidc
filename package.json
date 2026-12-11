@@ -106,7 +106,7 @@
     "eslint": "^10.8.0",
     "eslint-config-prettier": "^10.0.0",
     "lefthook": "^2.1.10",
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.2",
     "publint": "^0.3.25",
     "release-it": "^21.0.0",
     "tsup": "^9.0.0",
