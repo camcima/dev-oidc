@@ -1,0 +1,23 @@
+package.json
+  s_3ba5b4e6c24bc7::t_0d54a407e4ce36 112
+pnpm-lock.yaml
+  s_3ba5b4e6c24bc7::t_176ce4e72d99bc 1-4809
+pnpm-workspace.yaml
+  s_3ba5b4e6c24bc7::t_b7b1024881547b 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a18c286c5e02832098293f3a59b1ddb0c92925f",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
