@@ -1,34 +1,33 @@
-// release-it configuration. JavaScript rather than JSON so the changelog
-// parser can take a regular expression: by default any `#word` in a commit
-// body is read as an issue reference, so the hex color formats in one commit
-// (#rgb, #rrggbb) became links to issues that do not exist. Only `#`
-// followed by a digit counts now.
+// release-it configuration: the standard `.release-it.json` from the camcima
+// lib-standards templates, with two repo-specific changes.
+//
+// The header is CHANGELOG.md's existing preamble: the plugin strips exactly
+// this text before prepending the new section, so a shorter header would push
+// the preamble below the new release.
+//
+// It stays in JavaScript for `parserOpts`. The changelog
+// parser reads any `#word` in a commit body as an issue reference, so the hex
+// color formats in one commit (#rgb, #rrggbb) became links to issues that do
+// not exist. A regular expression limits issue references to `#` followed by
+// a digit, and JSON cannot hold one (see "Known limitations" in RELEASING.md).
 /** @type {import("release-it").Config} */
 module.exports = {
   git: {
-    requireBranch: 'main',
-    requireCleanWorkingDir: true,
-    requireUpstream: true,
     commitMessage: 'chore(release): v${version}',
-    tagName: 'v${version}',
-    tagAnnotation: 'v${version}',
-    push: true,
+    tag: false,
+    push: false,
+    requireUpstream: false,
+    requireCleanWorkingDir: true,
   },
   github: {
-    release: true,
+    release: false,
   },
   npm: {
-    publish: true,
+    publish: false,
   },
   hooks: {
-    'before:init': [
-      'node scripts/release-preflight.mjs',
-      'npm run typecheck',
-      'npm run lint',
-      'npm run format:check',
-      'npm test',
-    ],
-    'after:bump': ['npm run build', 'npm pack --dry-run'],
+    'before:init': ['node scripts/release-guard.mjs prepare', 'pnpm run lint', 'pnpm test'],
+    'after:bump': ['pnpm run build', 'pnpm run verify:pack'],
   },
   plugins: {
     '@release-it/conventional-changelog': {
@@ -39,52 +38,17 @@ module.exports = {
       preset: {
         name: 'conventionalcommits',
         types: [
-          {
-            type: 'feat',
-            section: 'Features',
-          },
-          {
-            type: 'fix',
-            section: 'Bug Fixes',
-          },
-          {
-            type: 'perf',
-            section: 'Performance',
-          },
-          {
-            type: 'revert',
-            section: 'Reverts',
-          },
-          {
-            type: 'docs',
-            section: 'Documentation',
-            effect: 'changelog',
-          },
-          {
-            type: 'refactor',
-            section: 'Refactoring',
-            effect: 'changelog',
-          },
-          {
-            type: 'build',
-            effect: 'hidden',
-          },
-          {
-            type: 'chore',
-            effect: 'hidden',
-          },
-          {
-            type: 'ci',
-            effect: 'hidden',
-          },
-          {
-            type: 'style',
-            effect: 'hidden',
-          },
-          {
-            type: 'test',
-            effect: 'hidden',
-          },
+          { type: 'feat', section: 'Features' },
+          { type: 'fix', section: 'Bug Fixes' },
+          { type: 'perf', section: 'Performance' },
+          { type: 'revert', section: 'Reverts' },
+          { type: 'docs', section: 'Documentation', effect: 'changelog' },
+          { type: 'refactor', section: 'Refactoring', effect: 'changelog' },
+          { type: 'build', effect: 'hidden' },
+          { type: 'chore', effect: 'hidden' },
+          { type: 'ci', effect: 'hidden' },
+          { type: 'style', effect: 'hidden' },
+          { type: 'test', effect: 'hidden' },
         ],
       },
       parserOpts: {

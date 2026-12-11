@@ -1,0 +1,31 @@
+# Standard supply-chain settings shared by the camcima libraries; the drift
+# check compares the three settings below.
+
+# Refuse package versions published less than 7 days ago (minutes), so a hijacked release has time to be caught.
+minimumReleaseAge: 10080
+
+# Refuse transitive dependencies that resolve to git or tarball URLs instead of the registry.
+blockExoticSubdeps: true
+
+# Fail installs when a package's trust evidence (provenance/publisher) is weaker than in an earlier release.
+trustPolicy: no-downgrade
+
+# Add `trustPolicyExclude` entries only with a reason (advisory or why the
+# package lacks provenance) and a date.
+
+# Lifecycle scripts are denied by default. Every entry is true/false with a reason.
+allowBuilds:
+  # Hooks must install: `prepare` runs `lefthook install`.
+  lefthook: true
+  # postinstall fetches the native binary (needed by tsup, tsx and vitest).
+  esbuild: true
+
+# Overrides are scoped (`parent>child` or `pkg@major`), commented with the
+# advisory or reason, and dated.
+overrides:
+  # esbuild advisory (low, dev-only) for >=0.27.3 <0.28.1, first fixed in
+  # 0.28.1; tsup 8 pinned ^0.27.0 so no resolution satisfied both (#25), 2026-08-19
+  'esbuild@<0.28.1': '^0.28.1'
+  # release-it 21.1.1 pinned undici to exactly 7.29.1, affected by
+  # GHSA-xjj6-f33q-929c, GHSA-4qv8-2p9j-2685 and GHSA-f72v-6w45-q472, 2026-10-25
+  'release-it>undici': '^7.30.1'

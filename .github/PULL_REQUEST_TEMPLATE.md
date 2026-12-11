@@ -3,6 +3,6 @@
 ## Checklist
 
 - [ ] Tests added / updated
-- [ ] Commit subjects follow Conventional Commits (released CHANGELOG sections are generated from them)
+- [ ] The PR title follows Conventional Commits (released CHANGELOG sections are generated from the squash titles)
 - [ ] Docs updated if behavior changes
-- [ ] `npm run typecheck && npm run lint && npm run format:check && npm test` all pass
+- [ ] `pnpm run lint && pnpm run format:check && pnpm test` all pass

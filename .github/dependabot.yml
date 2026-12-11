@@ -1,34 +1,106 @@
 version: 2
+
 updates:
-  - package-ecosystem: 'npm'
-    directory: '/'
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: 'weekly'
+      interval: weekly
     open-pull-requests-limit: 10
+    # Wait 7 days after a release before opening an update PR, matching the
+    # pnpm minimumReleaseAge, so freshly published (possibly compromised)
+    # versions have time to be caught before we pull them in.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore(deps)'
+    # Every ignore entry needs a comment with the reason AND the exit condition.
     ignore:
-      # typescript-eslint has no stable release supporting TypeScript 7 yet
-      # (peer range is still `>=4.8.4 <6.1.0` as of typescript-eslint 8.67.0).
-      # Grouping a TS major in breaks `npm ci` with ERESOLVE, so hold it back
-      # until typescript-eslint ships TS 7 support, then bump both together.
-      - dependency-name: 'typescript'
-        update-types: ['version-update:semver-major']
-      # Held by maintainer (2026-10): remove this entry to resume updates
+      # Held by the maintainer (2026-10): @types/node stays on the current
+      # Node line, minors and patches included. Remove this entry to resume
+      # updates.
       - dependency-name: '@types/node'
+      # typescript-eslint has no stable release supporting TypeScript 7 yet
+      # (its peer range is still `>=4.8.4 <6.1.0`), so a TypeScript major
+      # breaks the install. Lift this entry when typescript-eslint supports
+      # TypeScript 7, then bump both together.
+      - dependency-name: 'typescript'
+        update-types:
+          - version-update:semver-major
       # chokidar 6 requires Node >=22.22, which would raise the package's
-      # minimum Node version (engines.node is >=22.0.0). Hold the major until
+      # minimum Node version (engines.node is >=22.0.0). Lift this entry when
       # the Node floor is raised deliberately.
       - dependency-name: 'chokidar'
-        update-types: ['version-update:semver-major']
+        update-types:
+          - version-update:semver-major
+    # Dependabot places a dependency in the FIRST group whose patterns match,
+    # so order matters: catch-alls stay last. Anything matching no group still
+    # gets its own PR, which is what keeps majors reviewable.
     groups:
-      production-dependencies:
-        dependency-type: 'production'
+      # Add repo-specific groups above these (for example a `nestjs` group for
+      # packages that must move as a unit).
       dev-dependencies:
-        dependency-type: 'development'
-  - package-ecosystem: 'github-actions'
-    directory: '/'
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+      production-dependencies:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+      # Majors are intentionally left ungrouped so each lands in its own PR
+      # with its own changelog to read.
+
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: 'weekly'
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'ci(deps)'
     groups:
-      github-actions:
+      # init and analyze must always run the same version of the action; a
+      # mismatch fails the job ("Loaded a configuration file for version X,
+      # but running version Y"). Dependabot treats each subpath as its own
+      # dependency, so without this group it opens one PR per step and neither
+      # can pass CI on its own. All update types: the constraint is that the
+      # SHAs match, regardless of how far the version moved.
+      codeql:
+        patterns:
+          - 'github/codeql-action*'
+      # Remaining actions are SHA-pinned and exercised by CI on every PR, so
+      # minor and patch bumps batch safely. Majors fall through to their own
+      # PR: an action major can change inputs or runtime.
+      actions:
         patterns:
           - '*'
+        update-types:
+          - minor
+          - patch
+
+  # Base images in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'build(deps)'
+    ignore:
+      # The image runs the package's minimum Node major (node:22-alpine,
+      # engines.node >=22.0.0); moving it is a deliberate decision rather
+      # than a weekly bump. Lift this entry when the Node floor moves.
+      - dependency-name: 'node'
+        update-types:
+          - version-update:semver-major
+    groups:
+      docker:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
