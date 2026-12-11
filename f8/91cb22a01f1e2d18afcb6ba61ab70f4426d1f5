@@ -1,0 +1,91 @@
+.oxlintrc.json
+  s_3ba5b4e6c24bc7::t_0556db499d46bb 11-23
+src/admin/events.ts
+  s_3ba5b4e6c24bc7::t_77cc6e76e54fc8 46
+src/admin/guard.ts
+  s_3ba5b4e6c24bc7::t_52a1ba0e14039b 136
+src/admin/profiles-routes.ts
+  s_3ba5b4e6c24bc7::t_29cafa6895611c 216,222
+src/cli.ts
+  s_3ba5b4e6c24bc7::t_41dba53c2d8bf9 166
+src/config/runtime.ts
+  s_3ba5b4e6c24bc7::t_07cf07deaa6213 19
+src/config/writer.ts
+  s_3ba5b4e6c24bc7::t_4631aea14c9c66 69
+src/hub/registry.ts
+  s_3ba5b4e6c24bc7::t_c0ff6212019650 237
+src/hub/schema.ts
+  s_3ba5b4e6c24bc7::t_83b1bbb034f13c 130-131
+src/hub/server.ts
+  s_3ba5b4e6c24bc7::t_9274ff327edcb8 192,219,223,228,268,301
+src/server.ts
+  s_3ba5b4e6c24bc7::t_79981f8e96f8d5 139,142
+src/shared/html.ts
+  s_3ba5b4e6c24bc7::t_e7fddffd541a25 12
+tests/admin/guard.test.ts
+  s_3ba5b4e6c24bc7::t_ac16610b566b51 212
+tests/admin/profile-description.test.ts
+  s_3ba5b4e6c24bc7::t_ab108b332eb198 87,100,112,120,132,169,183
+tests/admin/profiles-routes-changed.test.ts
+  s_3ba5b4e6c24bc7::t_6cadf086907e4a 77
+tests/admin/profiles-routes-disk.test.ts
+  s_3ba5b4e6c24bc7::t_ea579c90d1d821 112,129
+tests/admin/profiles-routes.test.ts
+  s_3ba5b4e6c24bc7::t_8a1b4a33ce709b 58,67,227,245,266,279,324
+tests/cli/start-port-validation.test.ts
+  s_3ba5b4e6c24bc7::t_7b0a41509e12b9 19,22,24,27
+tests/cli/start-public-url.test.ts
+  s_3ba5b4e6c24bc7::t_4f458d6447fca9 19,22,24,27
+tests/cli/start-tls.test.ts
+  s_3ba5b4e6c24bc7::t_3c7fd54f89171a 10,16,18,21
+tests/cli/startup-error.test.ts
+  s_3ba5b4e6c24bc7::t_6c310a771ce790 14,17,19,22
+tests/config/schema-nested-strictness.test.ts
+  s_3ba5b4e6c24bc7::t_cc170de0dc5c48 22
+tests/hub/ipv6-authority.test.ts
+  s_3ba5b4e6c24bc7::t_5f3e1df950ef5b 37
+tests/integration/hub-admin.test.ts
+  s_3ba5b4e6c24bc7::t_02f4a312d4977c 63,96
+tests/integration/hub-cors.test.ts
+  s_3ba5b4e6c24bc7::t_c652eb09c1a09a 48
+tests/integration/hub-flow.test.ts
+  s_3ba5b4e6c24bc7::t_49e1f30283e036 97,100,161,375-383
+tests/integration/hub-isolation.test.ts
+  s_3ba5b4e6c24bc7::t_e3ece7396b14ad 100,118-119,152,166,237,240
+tests/integration/oidc-flow.test.ts
+  s_3ba5b4e6c24bc7::t_b998d57c3e8f2d 85,91,118,154
+tests/integration/profile-description.test.ts
+  s_3ba5b4e6c24bc7::t_05192db9e76b0f 123,136,152
+tests/oidc/eviction-warning.test.ts
+  s_3ba5b4e6c24bc7::t_24930f5c9873a6 63-64,67-68
+tests/oidc/refresh-ttl.test.ts
+  s_3ba5b4e6c24bc7::t_985af5d75b6edf 92
+tests/oidc/token-cache-headers.test.ts
+  s_3ba5b4e6c24bc7::t_725125875ca45c 85
+tests/oidc/token-grants.test.ts
+  s_3ba5b4e6c24bc7::t_aab86554be0b74 78,102,357
+tests/oidc/token.test.ts
+  s_3ba5b4e6c24bc7::t_a4124dfd1318c1 95,109,262,292,414,466,469,483
+tests/oidc/userinfo-machine.test.ts
+  s_3ba5b4e6c24bc7::t_946769186f5cf9 53,94,134
+tests/oidc/userinfo.test.ts
+  s_3ba5b4e6c24bc7::t_303e6d1dcf32d4 86,104,161
+tests/shared/response-mode-flow.ts
+  s_3ba5b4e6c24bc7::t_105c0505b74f45 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f891cb22a01f1e2d18afcb6ba61ab70f4426d1f5",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
