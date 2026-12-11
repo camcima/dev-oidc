@@ -1,12 +1,10 @@
+# The project target is a floor just under where coverage actually sits (ratchet
+# it up, never down), not an aspiration. Codecov reports 90.9% for main (lines
+# and branches combined, 2026-12-10); the vitest thresholds are the per-metric
+# floors.
 coverage:
   status:
     project:
       default:
-        # Floor, not a goal: the suite sits at ~88% and this leaves room for a
-        # normal refactor without turning the build red. Raise it as coverage
-        # settles upward.
-        target: 85%
-    # The patch status is noise here — a PR that lowers overall coverage is
-    # already caught by the project floor, and every other library in this
-    # fleet disables it.
+        target: 90%
     patch: false

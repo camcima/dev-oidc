@@ -1,0 +1,17 @@
+# OSV-Scanner checks the whole pnpm lockfile, dev dependencies included: it
+# cannot classify pnpm transitive dev dependencies as "dev", so dev-tooling
+# advisories surface as CI failures. The scan is blocking (no continue-on-error)
+# so the tooling that runs on every push stays patched, and advisories against
+# runtime dependencies must never be suppressed.
+#
+# Policy: only per-advisory [[IgnoredVulns]] entries, each with `id`,
+# `ignoreUntil` (at most 90 days out) and `reason`. No ecosystem-wide or
+# `group` ignores, and no [[PackageOverrides]] without a `name`. A named
+# [[PackageOverrides]] is allowed only for dev-only tooling, with a reason.
+#
+# When an advisory has been reviewed and cannot be fixed yet, ignore it by ID:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-02-28
+# reason = "dev-only via <chain>; fix only in <version>, which <dependent> cannot take yet"

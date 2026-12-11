@@ -30,6 +30,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
+      // Floors just under current coverage (codecov.yml carries the combined level).
+      thresholds: { statements: 93, branches: 89, functions: 94, lines: 95 },
     },
   },
 });
