@@ -581,33 +581,13 @@ Contributions welcome. See [CONTRIBUTING.md](https://github.com/camcima/dev-oidc
 
 ## Releasing
 
-dev-oidc ships to two registries: **npm** (the `dev-oidc` package) and **GHCR** (`ghcr.io/camcima/dev-oidc`). `npm run release` publishes to both: it publishes to npm itself, and the tag it pushes starts the image build.
+dev-oidc ships to two registries: **npm** (the `dev-oidc` package) and **GHCR** (`ghcr.io/camcima/dev-oidc`). Both are published by CI from a `v*` tag; nothing is published from a laptop.
 
-### npm (release-it, local)
+1. On a `chore/release-*` branch, `pnpm release <version>` (or `pnpm release:alpha`) bumps the version, writes the `CHANGELOG.md` section, builds, verifies the package and commits `chore(release): v<version>`. Open a PR and merge it.
+2. From an up-to-date `main`, `pnpm release:tag` creates and pushes the tag `v<version>`.
+3. The tag starts `release.yml`, which publishes the npm package with provenance and creates the GitHub Release, and `release-docker.yml`, which builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:<version>`. A stable version also moves `:latest`; a prerelease (any version with a `-`, such as `0.12.0-alpha.0`) never does.
 
-```bash
-npm run release
-```
-
-`release-it` runs typecheck, lint, formatting checks, and tests; bumps `package.json` and `package-lock.json`; builds `dist`; verifies the npm package with `npm pack --dry-run`; then commits, tags `v${version}`, pushes, publishes to npm, and creates a GitHub Release for the tag. Export a `GITHUB_TOKEN` (e.g. `export GITHUB_TOKEN=$(gh auth token)`) so release-it can call the GitHub API for the Release step. A preflight check fails the release immediately if `GITHUB_TOKEN` is unset — without it release-it would silently skip the GitHub Release (it falls back to a no-op web release) while still publishing to npm and pushing the tag. Dry runs (`release:dry`) skip this check.
-
-For the current alpha line use `npm run release:alpha`. Use `npm run release:dry` to preview without writing changes.
-
-> **Don't bump the version inside feature PRs** — let `release-it` own the bump. If the version in `package.json` is already bumped before you release (e.g. it was bumped in a merged PR), `npm run release` would try to bump again. In that case publish the already-committed version with `npm run release -- --no-increment --no-git.commit --ci`, which keeps the current version, skips the (empty) release commit, and still builds, publishes, tags, pushes, and creates the GitHub Release.
-
-### Docker (GitHub Actions, GHCR)
-
-Pushing a `v*` tag starts the `release-docker.yml` workflow, so `npm run release` already publishes the image: it builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:${version}`. A stable version also moves `:latest`; a prerelease (any version with a `-`, such as `0.10.0-alpha.1`) never does.
-
-To re-publish a tag that already exists on origin, run the workflow by hand:
-
-```bash
-npm run release:docker                                      # the version in package.json
-gh workflow run release-docker.yml -f tag=v0.1.0            # a specific tag; also moves :latest
-gh workflow run release-docker.yml -f tag=v0.1.0 -f latest=false
-```
-
-Don't run it right after `npm run release`: the tag push has already started the same build. `npm run release:all` does exactly that and builds the image twice.
+See [RELEASING.md](https://github.com/camcima/dev-oidc/blob/main/RELEASING.md) for the details, including re-publishing an image for an existing tag.
 
 ## Changelog
 
