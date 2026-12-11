@@ -66,20 +66,18 @@
     "build": "tsup",
     "dev": "tsx src/cli.ts start --config ./examples/config.json",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
+    "lint": "tsc --noEmit && eslint 'src/**/*.ts' 'tests/**/*.ts'",
     "lint:fix": "eslint 'src/**/*.ts' 'tests/**/*.ts' --fix",
-    "format": "prettier --write '**/*.{ts,js,json,md,yml,yaml}' '!**/dist/**' '!**/node_modules/**' '!**/coverage/**' '!**/package-lock.json'",
-    "format:check": "prettier --check '**/*.{ts,js,json,md,yml,yaml}' '!**/dist/**' '!**/node_modules/**' '!**/coverage/**' '!**/package-lock.json'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepare": "lefthook install",
     "release": "release-it",
-    "release:alpha": "release-it prerelease --preRelease=alpha",
-    "release:dry": "release-it --dry-run",
-    "release:docker": "gh workflow run release-docker.yml -f tag=v$(node -p \"require('./package.json').version\")",
-    "release:all": "npm run release && npm run release:docker",
+    "release:alpha": "release-it --preRelease=alpha",
+    "release:tag": "node scripts/release-guard.mjs tag",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:ci": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=test-report.junit.xml"
+    "test:coverage": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=test-report.junit.xml",
+    "verify:pack": "node scripts/verify-pack.mjs --attw-profile node16"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
@@ -92,6 +90,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@commitlint/cli": "^21.2.1",
     "@commitlint/config-conventional": "^21.2.0",
     "@eslint/js": "^10.0.1",
@@ -102,6 +101,7 @@
     "eslint-config-prettier": "^10.0.0",
     "lefthook": "^2.1.10",
     "prettier": "^3.9.6",
+    "publint": "^0.3.25",
     "release-it": "^21.0.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.1",

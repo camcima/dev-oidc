@@ -28,7 +28,24 @@ export default [
     },
   },
   {
-    ignores: ['dist/**', 'coverage/**', 'node_modules/**'],
+    // CommonJS config files (.release-it.cjs); the lefthook ESLint job lints them when staged.
+    files: ['**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { module: 'writable', require: 'readonly' },
+    },
+  },
+  {
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      // Byte-copied from lib-standards (same list as .prettierignore).
+      'scripts/lib/',
+      'scripts/release-guard.mjs',
+      'scripts/release-notes.mjs',
+      'scripts/verify-pack.mjs',
+    ],
   },
   prettier,
 ];
