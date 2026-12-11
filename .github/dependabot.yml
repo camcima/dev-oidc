@@ -19,10 +19,9 @@ updates:
       # Node line, minors and patches included. Remove this entry to resume
       # updates.
       - dependency-name: '@types/node'
-      # typescript-eslint has no stable release supporting TypeScript 7 yet
-      # (its peer range is still `>=4.8.4 <6.1.0`), so a TypeScript major
-      # breaks the install. Lift this entry when typescript-eslint supports
-      # TypeScript 7, then bump both together.
+      # TypeScript 7 is a compiler rewrite; adopting it is an owner decision
+      # per repo (the standard stays on TypeScript 6 here). Lift this entry
+      # when the owner decides to move dev-oidc to TypeScript 7.
       - dependency-name: 'typescript'
         update-types:
           - version-update:semver-major
@@ -38,6 +37,14 @@ updates:
     groups:
       # Add repo-specific groups above these (for example a `nestjs` group for
       # packages that must move as a unit).
+      # oxlint, oxlint-tsgolint and oxfmt are pinned to the same versions in
+      # every camcima library; bump them together, and carry the new versions
+      # to camcima/lib-standards so every repo stays on the same pins.
+      oxc:
+        patterns:
+          - oxlint
+          - oxlint-tsgolint
+          - oxfmt
       dev-dependencies:
         dependency-type: development
         update-types:

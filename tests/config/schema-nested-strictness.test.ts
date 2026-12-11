@@ -19,7 +19,7 @@ function issuePaths(input: unknown): string[] {
   expect(result.success).toBe(false);
   if (result.success) return [];
   return result.error.issues.flatMap((i) => {
-    const keys = 'keys' in i && Array.isArray(i.keys) ? (i.keys as string[]) : [''];
+    const keys = 'keys' in i && Array.isArray(i.keys) ? i.keys : [''];
     return keys.map((k) => [...i.path, k].filter((p) => p !== '').join('.'));
   });
 }

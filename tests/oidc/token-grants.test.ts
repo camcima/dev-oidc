@@ -75,7 +75,7 @@ describe('client_credentials grant', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Record<string, unknown>;
+    const body = res.json<Record<string, unknown>>();
     expect(body.token_type).toBe('Bearer');
     expect(body.scope).toBe('api.read');
 
@@ -99,7 +99,7 @@ describe('client_credentials grant', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Record<string, unknown>;
+    const body = res.json<Record<string, unknown>>();
     expect(body.id_token).toBeUndefined();
     expect(body.refresh_token).toBeUndefined();
     await app.close();
@@ -354,7 +354,7 @@ describe('authorization codes issued without a PKCE challenge', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Record<string, unknown>;
+    const body = res.json<Record<string, unknown>>();
     expect(body.id_token).toBeDefined();
     expect(body.access_token).toBeDefined();
     await app.close();

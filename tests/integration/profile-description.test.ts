@@ -120,7 +120,7 @@ async function runFlow(app: FastifyInstance, slug: string): Promise<Collected> {
     }).toString(),
   });
   expect(tokenRes.statusCode).toBe(200);
-  const tokens = tokenRes.json() as Record<string, string>;
+  const tokens = tokenRes.json<Record<string, string>>();
 
   const refreshRes = await app.inject({
     method: 'POST',
@@ -133,7 +133,7 @@ async function runFlow(app: FastifyInstance, slug: string): Promise<Collected> {
     }).toString(),
   });
   expect(refreshRes.statusCode).toBe(200);
-  const refreshed = refreshRes.json() as Record<string, string>;
+  const refreshed = refreshRes.json<Record<string, string>>();
 
   const userinfoRes = await app.inject({
     method: 'GET',
@@ -149,7 +149,7 @@ async function runFlow(app: FastifyInstance, slug: string): Promise<Collected> {
       idToken: jose.decodeJwt(tokens.id_token!),
       refreshedAccessToken: jose.decodeJwt(refreshed.access_token!),
       refreshedIdToken: jose.decodeJwt(refreshed.id_token!),
-      userinfo: userinfoRes.json() as Record<string, unknown>,
+      userinfo: userinfoRes.json<Record<string, unknown>>(),
     },
   };
 }

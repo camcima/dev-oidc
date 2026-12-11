@@ -163,9 +163,7 @@ async function runStart(
 
     const tlsCert = typeof values['tls-cert'] === 'string' ? values['tls-cert'] : undefined;
     const tlsKey = typeof values['tls-key'] === 'string' ? values['tls-key'] : undefined;
-    const tlsHostnames = Array.isArray(values['tls-hostname'])
-      ? (values['tls-hostname'] as string[])
-      : undefined;
+    const tlsHostnames = Array.isArray(values['tls-hostname']) ? values['tls-hostname'] : undefined;
     const tlsFlag = values.tls === true;
 
     if ((tlsCert && !tlsKey) || (tlsKey && !tlsCert)) {

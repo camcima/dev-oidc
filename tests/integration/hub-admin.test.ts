@@ -60,7 +60,7 @@ describe('integration: hub admin', () => {
     try {
       const res = await server.app.inject({ method: 'GET', url: '/admin/api/tenants' });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as Array<{ slug: string; status: string; profileCount: number }>;
+      const body = res.json<Array<{ slug: string; status: string; profileCount: number }>>();
       expect(body).toHaveLength(1);
       expect(body[0]!.slug).toBe('app');
       expect(body[0]!.status).toBe('active');
@@ -93,7 +93,7 @@ describe('integration: hub admin', () => {
     try {
       const res = await server.app.inject({ method: 'GET', url: '/admin/api/app/profiles' });
       expect(res.statusCode).toBe(200);
-      const profiles = res.json() as Array<{ id: string }>;
+      const profiles = res.json<Array<{ id: string }>>();
       expect(profiles.map((p) => p.id)).toEqual(['u1', 'u2']);
     } finally {
       await server.close();

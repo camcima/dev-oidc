@@ -24,8 +24,9 @@ pnpm install
 ## Running checks
 
 ```bash
-pnpm run lint          # type check and ESLint
-pnpm run format:check  # check formatting without writing (pnpm run format writes)
+pnpm run lint          # type check, then oxlint
+pnpm run format        # format with oxfmt
+pnpm run format:check  # check formatting without writing
 pnpm test              # run the tests (pnpm run test:watch for watch mode)
 pnpm run build         # build dist/ with tsup
 pnpm run verify:pack   # pack the tarball and check it as a consumer would
@@ -39,7 +40,7 @@ devDependencies they need.
 
 [Lefthook](https://github.com/evilmartians/lefthook) runs these checks:
 
-- **pre-commit** (in parallel): ESLint and `prettier --check` on staged files, plus
+- **pre-commit** (in parallel): `oxlint --deny-warnings` and `oxfmt --check` on staged files, plus
   `gitleaks git --pre-commit --staged --redact` when [gitleaks](https://github.com/gitleaks/gitleaks) is installed
 - **commit-msg**: commitlint validates the message against Conventional Commits
 - **pre-push**: gitleaks over the commits being pushed (`@{u}..HEAD`), when installed
@@ -64,7 +65,7 @@ the `pr-title` check enforces it. Examples:
 
 - TypeScript strict mode. Explicit types on every exported symbol and every variable in `src/`.
 - ESM source (`"type": "module"`); the package ships ESM and CommonJS builds.
-- Prettier: `semi: true, trailingComma: all, singleQuote: true, printWidth: 100, tabWidth: 2`. Run `pnpm run format` if in doubt.
+- Lint and format: [oxlint](https://oxc.rs/docs/guide/usage/linter) (shared rules in `.oxlint/standard.json`, type-aware) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (shared style in `.oxfmtrc.json`). Both files are copied from the camcima library standard, so change neither here. Repo-specific lint settings go in `.oxlintrc.json`: turn a rule off only as narrowly as possible, with the reason in a comment. Format ignores go in `.prettierignore`. Run `pnpm run format` if in doubt.
 - Tests: Vitest with TDD preferred. Each public function should have unit tests; integration tests live under `tests/integration/`.
 
 ## Pull requests

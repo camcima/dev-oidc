@@ -7,18 +7,18 @@ async function runCli(argv: string[]): Promise<{ exitCode: number; stderr: strin
   let exitCode: number | null = null;
   let stderr = '';
   process.argv = ['node', 'dev-oidc', ...argv];
-  process.exit = ((code?: number) => {
+  process.exit = (code?: number) => {
     // Capture only the first exit attempt — `main().catch(...)` in the CLI
     // can re-enter `process.exit(1)` after the validation `process.exit(2)`
     // throws under our mock.
     if (exitCode === null) exitCode = code ?? 0;
     throw new Error(`__exit__:${code ?? 0}`);
-  }) as never;
+  };
   const oldWrite = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => {
+  process.stderr.write = (chunk: string | Uint8Array) => {
     stderr += typeof chunk === 'string' ? chunk : chunk.toString();
     return true;
-  }) as typeof process.stderr.write;
+  };
 
   // Swallow the unhandled rejection from `main().catch(...)` re-entering
   // the mocked `process.exit` — it's a test artifact, not a real crash.

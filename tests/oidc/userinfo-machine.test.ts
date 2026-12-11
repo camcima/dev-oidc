@@ -50,7 +50,7 @@ async function machineToken(app: FastifyInstance, scope: string): Promise<string
     }).toString(),
   });
   expect(res.statusCode).toBe(200);
-  return (res.json() as { access_token: string }).access_token;
+  return res.json<{ access_token: string }>().access_token;
 }
 
 async function userToken(app: FastifyInstance): Promise<string> {
@@ -91,7 +91,7 @@ async function userToken(app: FastifyInstance): Promise<string> {
     }).toString(),
   });
   expect(token.statusCode).toBe(200);
-  return (token.json() as { access_token: string }).access_token;
+  return token.json<{ access_token: string }>().access_token;
 }
 
 describe('userinfo and machine tokens', () => {
@@ -131,6 +131,6 @@ describe('userinfo and machine tokens', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(200);
-    expect((res.json() as { name: string }).name).toBe('Alice Human');
+    expect(res.json<{ name: string }>().name).toBe('Alice Human');
   });
 });

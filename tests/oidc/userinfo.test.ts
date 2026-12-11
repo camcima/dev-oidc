@@ -83,7 +83,7 @@ describe('GET/POST /userinfo', () => {
         headers: { authorization: `Bearer ${token}` },
       });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as Record<string, unknown>;
+      const body = res.json<Record<string, unknown>>();
       expect(body.sub).toBe('alice');
       expect(body.name).toBe('Alice Dev');
       expect(body.given_name).toBe('Alice');
@@ -101,7 +101,7 @@ describe('GET/POST /userinfo', () => {
       url: '/userinfo',
       headers: { authorization: `Bearer ${token}` },
     });
-    const body = res.json() as Record<string, unknown>;
+    const body = res.json<Record<string, unknown>>();
     expect(body.sub).toBe('alice');
     expect(body.name).toBeUndefined();
     expect(body.email).toBeUndefined();
@@ -158,7 +158,7 @@ describe('GET/POST /userinfo', () => {
       payload: new URLSearchParams({ access_token: token }).toString(),
     });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Record<string, unknown>;
+    const body = res.json<Record<string, unknown>>();
     expect(body.sub).toBe('alice');
     expect(body.email).toBe('alice@example.com');
     await app.close();

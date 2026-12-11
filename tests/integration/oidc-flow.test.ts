@@ -82,13 +82,13 @@ describe('integration: full auth-code + PKCE flow', () => {
         }).toString(),
       });
       expect(tokenRes.statusCode).toBe(200);
-      const tokens = tokenRes.json() as { access_token: string; id_token: string; scope: string };
+      const tokens = tokenRes.json<{ access_token: string; id_token: string; scope: string }>();
 
       const jwksRes = await server.app.inject({
         method: 'GET',
         url: '/.well-known/jwks.json',
       });
-      const jwksBody = jwksRes.json() as { keys: jose.JWK[] };
+      const jwksBody = jwksRes.json<{ keys: jose.JWK[] }>();
       const pubKey = await jose.importJWK(jwksBody.keys[0]!, 'RS256');
 
       const { payload } = await jose.jwtVerify(tokens.access_token, pubKey, {
@@ -115,7 +115,7 @@ describe('integration: full auth-code + PKCE flow', () => {
         headers: { authorization: `Bearer ${tokens.access_token}` },
       });
       expect(userinfoRes.statusCode).toBe(200);
-      const userinfo = userinfoRes.json() as Record<string, unknown>;
+      const userinfo = userinfoRes.json<Record<string, unknown>>();
       expect(userinfo.sub).toBe('bob');
       expect(userinfo.email).toBe('bob@example.com');
     } finally {
@@ -151,7 +151,7 @@ describe('integration: full auth-code + PKCE flow', () => {
         url: '/.well-known/openid-configuration',
       });
       expect(res.statusCode).toBe(200);
-      const doc = res.json() as Record<string, unknown>;
+      const doc = res.json<Record<string, unknown>>();
       expect(doc.authorization_endpoint).toBe('http://localhost:8095/authorize');
       expect(doc.token_endpoint).toBe('http://localhost:8095/token');
       expect(doc.jwks_uri).toBe('http://localhost:8095/.well-known/jwks.json');

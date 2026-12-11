@@ -55,7 +55,7 @@ describe('admin profiles routes', () => {
     const { app } = await buildApp();
     const res = await app.inject({ method: 'GET', url: '/admin/api/config' });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Config;
+    const body = res.json<Config>();
     expect(body.signingKey.kid).toBe('k1');
     await app.close();
   });
@@ -64,7 +64,7 @@ describe('admin profiles routes', () => {
     const { app } = await buildApp();
     const res = await app.inject({ method: 'GET', url: '/admin/api/profiles' });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as unknown[];
+    const body = res.json<unknown[]>();
     expect(body).toHaveLength(1);
   });
 
@@ -224,7 +224,7 @@ describe('admin profiles routes', () => {
       }),
     });
     expect(created.statusCode).toBe(201);
-    expect((created.json() as Record<string, unknown>).hostedDomain).toBe('example.com');
+    expect(created.json<Record<string, unknown>>().hostedDomain).toBe('example.com');
 
     const edited = await app.inject({
       method: 'PUT',
@@ -242,7 +242,7 @@ describe('admin profiles routes', () => {
       }),
     });
     expect(edited.statusCode).toBe(200);
-    const body = edited.json() as Record<string, unknown>;
+    const body = edited.json<Record<string, unknown>>();
     expect(body.givenName).toBe('Gina');
     expect(body.hostedDomain).toBe('example.com');
     expect(body.emailVerified).toBe(false);
@@ -263,7 +263,7 @@ describe('admin profile API rejects unknown fields', () => {
       payload: { id: 'bob', displayName: 'Bob', email: 'b@x.com', givenname: 'Bob' },
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { details: string }).details).toContain('givenname');
+    expect(res.json<{ details: string }>().details).toContain('givenname');
     await app.close();
   });
 
@@ -276,7 +276,7 @@ describe('admin profile API rejects unknown fields', () => {
       payload: { id: 'alice', displayName: 'Alice', email: 'a@x.com', familyname: 'Smith' },
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { details: string }).details).toContain('familyname');
+    expect(res.json<{ details: string }>().details).toContain('familyname');
     expect(readFileSync(file, 'utf8')).toBe(before);
     await app.close();
   });
@@ -321,7 +321,7 @@ describe('admin surfaces do not echo client secrets', () => {
     const res = await app.inject({ method: 'GET', url: '/admin/api/config' });
     expect(res.statusCode).toBe(200);
     expect(res.payload).not.toContain('super-secret-value');
-    expect((res.json() as Config).clients[0]!.clientSecret).toBeDefined();
+    expect(res.json<Config>().clients[0]!.clientSecret).toBeDefined();
 
     // The redaction must not corrupt what is persisted on disk.
     expect(readFileSync(file, 'utf8')).toContain('super-secret-value');

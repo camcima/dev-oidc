@@ -213,11 +213,13 @@ function rawProfiles(current: ConfigDocument): RawProfile[] {
 export function registerProfilesRoutes(app: FastifyInstance, deps: ProfilesRoutesDeps): void {
   const prefix = deps.pathPrefix ?? '/admin/api';
 
+  // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
   app.get(`${prefix}/config`, async (request) => {
     const tenant = deps.getTenant(request);
     return redactSecrets(tenant.runtime.get());
   });
 
+  // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
   app.get(`${prefix}/profiles`, async (request) => {
     const tenant = deps.getTenant(request);
     return tenant.runtime.get().profiles;

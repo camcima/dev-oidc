@@ -234,7 +234,7 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
     const incomingSlugs = new Set(incomingEnabled.map((e) => e.slug));
 
     // Remove tenants no longer in the list (or now disabled).
-    for (const slug of [...tenants.keys()]) {
+    for (const slug of Array.from(tenants.keys())) {
       if (!incomingSlugs.has(slug)) {
         await registry.remove(slug);
       }

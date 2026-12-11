@@ -60,12 +60,12 @@ describe('stores report live evictions', () => {
       scope: 'openid',
       authTime: 0,
     };
-    store.issue(code as never);
-    store.issue(code as never);
+    store.issue(code);
+    store.issue(code);
     expect(onEvictLive).toHaveBeenLastCalledWith('code', 1);
     const refresh = { clientId: 'app', profileId: 'p', scope: 'openid', authTime: 0 };
-    store.issueRefresh(refresh as never);
-    store.issueRefresh(refresh as never);
+    store.issueRefresh(refresh);
+    store.issueRefresh(refresh);
     expect(onEvictLive).toHaveBeenLastCalledWith('refresh', 1);
   });
 });

@@ -45,7 +45,7 @@ async function allowOrigin(hubPath: string, origin: string): Promise<string | un
       headers: { origin },
     });
     expect(res.statusCode).toBe(200);
-    return res.headers['access-control-allow-origin'] as string | undefined;
+    return res.headers['access-control-allow-origin'];
   } finally {
     await server.close();
   }

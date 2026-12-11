@@ -94,10 +94,10 @@ describe('integration: hub mode auth-code flow', () => {
         }).toString(),
       });
       expect(tokenRes.statusCode).toBe(200);
-      const tokens = tokenRes.json() as { access_token: string };
+      const tokens = tokenRes.json<{ access_token: string }>();
 
       const jwksRes = await server.app.inject({ method: 'GET', url: '/app/.well-known/jwks.json' });
-      const jwksBody = jwksRes.json() as { keys: jose.JWK[] };
+      const jwksBody = jwksRes.json<{ keys: jose.JWK[] }>();
       const pubKey = await jose.importJWK(jwksBody.keys[0]!, 'RS256');
 
       const { payload } = await jose.jwtVerify(tokens.access_token, pubKey, {
@@ -158,7 +158,7 @@ describe('integration: hub mode auth-code flow', () => {
         url: '/broken/.well-known/openid-configuration',
       });
       expect(res.statusCode).toBe(503);
-      const body = res.json() as { error: string };
+      const body = res.json<{ error: string }>();
       expect(body.error).toBe('service_unavailable');
     } finally {
       await server.close();
@@ -372,13 +372,15 @@ describe('integration: hub mode auth-code flow', () => {
     try {
       const res = await server.app.inject({ method: 'GET', url: '/admin/api/tenants' });
       expect(res.statusCode).toBe(200);
-      const tenants = res.json() as Array<{
-        slug: string;
-        status: 'active' | 'error';
-        issuer: string | null;
-        profileCount: number | null;
-        lastError: string | null;
-      }>;
+      const tenants = res.json<
+        Array<{
+          slug: string;
+          status: 'active' | 'error';
+          issuer: string | null;
+          profileCount: number | null;
+          lastError: string | null;
+        }>
+      >();
       const good = tenants.find((t) => t.slug === 'good')!;
       expect(good.status).toBe('active');
       expect(good.issuer).toBe('http://localhost:8095/good');
