@@ -1,17 +1,3 @@
-node_modules
-dist
-coverage
-pnpm-lock.yaml
-CHANGELOG.md
-
 # deepsec scanner workspace and exported findings — generated, not source.
 .deepsec
 findings
-
-# Byte-copied from the camcima lib-standards templates (formatted with their
-# own Prettier config); do not reformat, the drift check compares them.
-scripts/lib/
-scripts/release-guard.mjs
-scripts/release-notes.mjs
-scripts/verify-pack.mjs
-commitlint.config.mjs
