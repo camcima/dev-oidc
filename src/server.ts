@@ -136,8 +136,10 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
       corsOrigins: () => configuredOrigins([runtime.get()], options.publicUrl ?? tenant.issuer),
     });
 
+    // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
     app.get('/.well-known/openid-configuration', async () => buildTenantDiscovery(tenant));
 
+    // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
     app.get('/.well-known/jwks.json', async () => jwksDocument);
 
     app.get('/', async (_request, reply) => {

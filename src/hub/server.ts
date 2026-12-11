@@ -189,6 +189,7 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
       return (req as FastifyRequest & { tenant: ActiveTenantState }).tenant;
     };
 
+    // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
     const tenantPreHandler = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
       const slug = (req.params as { slug?: string }).slug;
       if (!slug) {
@@ -215,13 +216,16 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
     // Register all slug-scoped routes inside a Fastify scope so the
     // pre-handler applies only to these routes, not to the root '/'.
     await app.register(
+      // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
       async (scope) => {
         scope.addHook('preHandler', tenantPreHandler);
 
+        // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
         scope.get('/:slug/.well-known/openid-configuration', async (req) =>
           buildTenantDiscovery(getTenant(req)),
         );
 
+        // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
         scope.get('/:slug/.well-known/jwks.json', async (req) => getTenant(req).jwks);
 
         registerAuthorize(scope, {
@@ -261,6 +265,7 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
     });
 
     // Tenant summary JSON endpoint.
+    // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
     app.get('/admin/api/tenants', async () => registry.list().map(toDashboardTenant));
 
     // SSE events stream.
@@ -293,6 +298,7 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
 
     // Per-tenant profile CRUD under /admin/api/:slug/...
     await app.register(
+      // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
       async (scope) => {
         scope.addHook('preHandler', tenantPreHandler);
 

@@ -82,7 +82,7 @@ describe('token endpoint cache headers', () => {
     expect(exchanged.statusCode).toBe(200);
     expectNoStore(exchanged);
 
-    const { refresh_token } = exchanged.json() as { refresh_token: string };
+    const { refresh_token } = exchanged.json<{ refresh_token: string }>();
     const refreshed = await token({ grant_type: 'refresh_token', refresh_token });
     expect(refreshed.statusCode).toBe(200);
     expectNoStore(refreshed);

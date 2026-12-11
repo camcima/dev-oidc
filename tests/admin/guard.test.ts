@@ -209,7 +209,7 @@ describe('admin guard peer address', () => {
     const app = appWith(false);
     const res = await fromPeer(app, '192.168.1.50');
     expect(res.statusCode).toBe(403);
-    expect((res.json() as { error_description: string }).error_description).toContain(
+    expect(res.json<{ error_description: string }>().error_description).toContain(
       'DEV_OIDC_ADMIN_ALLOW_REMOTE',
     );
     await app.close();

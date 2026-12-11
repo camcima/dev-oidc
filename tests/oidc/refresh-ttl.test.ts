@@ -89,7 +89,7 @@ async function mintRefreshToken(server: Awaited<ReturnType<typeof createDevOidcS
       redirect_uri: 'http://localhost:5173/cb',
     }).toString(),
   });
-  return (tokenRes.json() as { refresh_token: string }).refresh_token;
+  return tokenRes.json<{ refresh_token: string }>().refresh_token;
 }
 
 describe('a hot-reloaded refreshTokenTtlSeconds takes effect', () => {

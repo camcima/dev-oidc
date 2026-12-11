@@ -133,6 +133,7 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
   const { allowedHosts, allowRemote = false } = options;
   const publicOrigin = options.publicUrl ? safeParseUrl(options.publicUrl)?.origin : undefined;
 
+  // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     // The router decodes percent-escapes before matching, so the raw URL is
     // not what decides which handler runs: `/%61dmin/api/profiles` reaches the

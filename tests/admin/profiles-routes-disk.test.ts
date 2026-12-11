@@ -109,7 +109,7 @@ describe('admin profile mutations build on the file, not the runtime snapshot', 
       try {
         const res = await app.inject({ method: 'POST', url: '/admin/api/profiles', payload: bob });
         expect(res.statusCode).toBe(503);
-        const body = res.json() as { error: string; error_description: string };
+        const body = res.json<{ error: string; error_description: string }>();
         expect(body.error).toBe('config_not_writable');
         expect(body.error_description).toContain(file);
         expect(readFileSync(file, 'utf8')).toBe(before);
@@ -126,7 +126,7 @@ describe('admin profile mutations build on the file, not the runtime snapshot', 
     writeFileSync(file, '{ "half-edited": ');
     const res = await app.inject({ method: 'POST', url: '/admin/api/profiles', payload: bob });
     expect(res.statusCode).toBe(409);
-    expect((res.json() as { error: string }).error).toBe('config_invalid');
+    expect(res.json<{ error: string }>().error).toBe('config_invalid');
     expect(readFileSync(file, 'utf8')).toBe('{ "half-edited": ');
     await app.close();
   });

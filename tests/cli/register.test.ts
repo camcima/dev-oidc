@@ -11,8 +11,6 @@ function newHub(): string {
 
 function newProject(slugDir = 'my-app'): string {
   const dir = makeTmpDir(`dev-oidc-${slugDir}-`);
-  // Force the basename to match `slugDir`
-  const projectDir = path.join(dir, slugDir);
   // Simplest: write the config directly under `dir`, slug is derived from dir basename
   const cfg = path.join(dir, 'dev-oidc.config.json');
   writeFileSync(
@@ -25,7 +23,6 @@ function newProject(slugDir = 'my-app'): string {
       profiles: [],
     }),
   );
-  void projectDir;
   return cfg;
 }
 

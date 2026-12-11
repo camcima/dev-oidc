@@ -84,7 +84,7 @@ describe('POST /admin/api/profiles with description', () => {
       description: '  Team leader  ',
     });
     expect(res.statusCode).toBe(201);
-    expect((res.json() as Profile).description).toBe('Team leader');
+    expect(res.json<Profile>().description).toBe('Team leader');
     expect(onDisk(file).find((p) => p.id === 'dave')!.description).toBe('Team leader');
   });
 
@@ -97,7 +97,7 @@ describe('POST /admin/api/profiles with description', () => {
     const { app, file } = await buildApp();
     const res = await send(app, 'POST', '/admin/api/profiles', { ...DAVE, ...extra });
     expect(res.statusCode).toBe(201);
-    expect(Object.keys(res.json() as object)).not.toContain('description');
+    expect(Object.keys(res.json<object>())).not.toContain('description');
     expect(Object.keys(onDisk(file).find((p) => p.id === 'dave')!)).not.toContain('description');
   });
 
@@ -109,7 +109,7 @@ describe('POST /admin/api/profiles with description', () => {
       description: 'x'.repeat(201),
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe('invalid_input');
+    expect(res.json<{ error: string }>().error).toBe('invalid_input');
     expect(readFileSync(file, 'utf8')).toBe(before);
   });
 
@@ -117,7 +117,7 @@ describe('POST /admin/api/profiles with description', () => {
     const { app } = await buildApp();
     const res = await send(app, 'POST', '/admin/api/profiles', { ...DAVE, description: 42 });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe('invalid_input');
+    expect(res.json<{ error: string }>().error).toBe('invalid_input');
   });
 });
 
@@ -129,7 +129,7 @@ describe('PUT /admin/api/profiles/:id with description', () => {
       displayName: 'Carol R.',
     });
     expect(res.statusCode).toBe(200);
-    expect((res.json() as Profile).description).toBe('Portal admin');
+    expect(res.json<Profile>().description).toBe('Portal admin');
     expect(onDisk(file).find((p) => p.id === 'carol')!.description).toBe('Portal admin');
   });
 
@@ -166,7 +166,7 @@ describe('PUT /admin/api/profiles/:id with description', () => {
       description,
     });
     expect(res.statusCode).toBe(200);
-    expect(Object.keys(res.json() as object)).not.toContain('description');
+    expect(Object.keys(res.json<object>())).not.toContain('description');
     const carol = onDisk(file).find((p) => p.id === 'carol')!;
     expect(Object.keys(carol)).not.toContain('description');
     expect(carol.claims).toEqual({ role: 'admin' });
@@ -180,7 +180,7 @@ describe('PUT /admin/api/profiles/:id with description', () => {
       description: 'x'.repeat(201),
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: string }).error).toBe('invalid_input');
+    expect(res.json<{ error: string }>().error).toBe('invalid_input');
     expect(readFileSync(file, 'utf8')).toBe(before);
   });
 

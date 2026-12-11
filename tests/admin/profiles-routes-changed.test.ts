@@ -74,7 +74,7 @@ describe('admin edit racing another writer', () => {
     });
 
     expect(res.statusCode).toBe(409);
-    const body = res.json() as { error: string; error_description: string };
+    const body = res.json<{ error: string; error_description: string }>();
     expect(body.error).toBe('config_changed');
     expect(body.error_description).toContain(file);
     expect(seen.expectedText).toBe(text);

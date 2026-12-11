@@ -92,7 +92,7 @@ describe('POST /token (authorization_code)', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { access_token: string; id_token: string; refresh_token: string };
+    const body = res.json<{ access_token: string; id_token: string; refresh_token: string }>();
     expect(body.access_token).toBeTruthy();
     expect(body.id_token).toBeTruthy();
     expect(body.refresh_token).toBeTruthy();
@@ -106,7 +106,7 @@ describe('POST /token (authorization_code)', () => {
     expect(payload.email).toBeUndefined();
     expect((payload as Record<string, unknown>).role).toBe('admin');
     expect((payload as Record<string, unknown>).scope).toBe('openid profile custom_scope');
-    expect((res.json() as { scope: string }).scope).toBe('openid profile custom_scope');
+    expect(res.json<{ scope: string }>().scope).toBe('openid profile custom_scope');
     await app.close();
   });
 
@@ -259,7 +259,7 @@ describe('POST /token (refresh_token)', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { access_token: string };
+    const body = res.json<{ access_token: string }>();
     const { payload } = await jose.jwtVerify(
       body.access_token,
       await jose.importJWK(keyMaterial.publicJwk, 'RS256'),
@@ -289,7 +289,7 @@ describe('POST /token (refresh_token)', () => {
       }).toString(),
     });
     expect(first.statusCode).toBe(200);
-    const newToken = (first.json() as { refresh_token: string }).refresh_token;
+    const newToken = first.json<{ refresh_token: string }>().refresh_token;
     expect(newToken).not.toBe(oldToken);
 
     const second = await app.inject({
@@ -411,7 +411,7 @@ describe('POST /token (ID-token fidelity claims)', () => {
       }).toString(),
     });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { access_token: string; id_token: string };
+    const body = res.json<{ access_token: string; id_token: string }>();
 
     const idKey = await jose.importJWK(keyMaterial.publicJwk, 'RS256');
     const { payload: id } = await jose.jwtVerify(body.id_token, idKey, {
@@ -463,10 +463,10 @@ describe('POST /token (ID-token fidelity claims)', () => {
         redirect_uri: 'http://localhost:5173/auth/callback',
       }).toString(),
     });
-    const { id_token: id1, refresh_token } = first.json() as {
+    const { id_token: id1, refresh_token } = first.json<{
       id_token: string;
       refresh_token: string;
-    };
+    }>();
     const authTime1 = jose.decodeJwt(id1).auth_time;
     expect(authTime1).toBe(1700000000);
 
@@ -480,7 +480,7 @@ describe('POST /token (ID-token fidelity claims)', () => {
         client_id: 'my-app',
       }).toString(),
     });
-    const { id_token: id2 } = second.json() as { id_token: string };
+    const { id_token: id2 } = second.json<{ id_token: string }>();
     expect(jose.decodeJwt(id2).auth_time).toBe(1700000000);
     await app.close();
   });

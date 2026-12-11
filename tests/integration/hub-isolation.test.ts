@@ -97,7 +97,7 @@ describe('integration: cross-tenant isolation', () => {
         }).toString(),
       });
       expect(tokenAtB.statusCode).toBe(400);
-      const body = tokenAtB.json() as { error: string };
+      const body = tokenAtB.json<{ error: string }>();
       expect(body.error).toBe('invalid_grant');
     } finally {
       await server.close();
@@ -115,8 +115,8 @@ describe('integration: cross-tenant isolation', () => {
     try {
       const a = await server.app.inject({ method: 'GET', url: '/a/.well-known/jwks.json' });
       const b = await server.app.inject({ method: 'GET', url: '/b/.well-known/jwks.json' });
-      const aBody = a.json() as { keys: jose.JWK[] };
-      const bBody = b.json() as { keys: jose.JWK[] };
+      const aBody = a.json<{ keys: jose.JWK[] }>();
+      const bBody = b.json<{ keys: jose.JWK[] }>();
       expect(aBody.keys[0]!.kid).toBe('kA');
       expect(bBody.keys[0]!.kid).toBe('kB');
       expect(aBody.keys[0]!.kid).not.toBe(bBody.keys[0]!.kid);
@@ -149,7 +149,7 @@ describe('integration: cross-tenant isolation', () => {
         }).toString(),
       });
       expect(tokenA.statusCode).toBe(200);
-      const { refresh_token } = tokenA.json() as { refresh_token: string };
+      const { refresh_token } = tokenA.json<{ refresh_token: string }>();
       expect(refresh_token).toBeTypeOf('string');
 
       const refreshAtB = await server.app.inject({
@@ -163,7 +163,7 @@ describe('integration: cross-tenant isolation', () => {
         }).toString(),
       });
       expect(refreshAtB.statusCode).toBe(400);
-      const body = refreshAtB.json() as { error: string };
+      const body = refreshAtB.json<{ error: string }>();
       expect(body.error).toBe('invalid_grant');
     } finally {
       await server.close();
@@ -234,10 +234,10 @@ describe('integration: cross-tenant isolation', () => {
           redirect_uri: 'http://localhost:5173/cb',
         }).toString(),
       });
-      const { access_token } = tokenRes.json() as { access_token: string };
+      const { access_token } = tokenRes.json<{ access_token: string }>();
 
       const jwksB = await server.app.inject({ method: 'GET', url: '/b/.well-known/jwks.json' });
-      const bKeys = (jwksB.json() as { keys: jose.JWK[] }).keys;
+      const bKeys = jwksB.json<{ keys: jose.JWK[] }>().keys;
       const pubB = await jose.importJWK(bKeys[0]!, 'RS256');
 
       await expect(jose.jwtVerify(access_token, pubB)).rejects.toThrow();

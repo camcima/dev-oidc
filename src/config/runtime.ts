@@ -16,7 +16,7 @@ export function canonicalize(value: unknown): string {
       }
       return sorted;
     }
-    return val;
+    return val as unknown;
   });
 }
 

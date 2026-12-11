@@ -88,6 +88,6 @@ export async function runResponseModeFlow(
   });
   return {
     tokenStatus: tokenRes.statusCode,
-    tokens: tokenRes.json() as ResponseModeFlowResult['tokens'],
+    tokens: tokenRes.json<ResponseModeFlowResult['tokens']>(),
   };
 }

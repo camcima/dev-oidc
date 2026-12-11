@@ -9,6 +9,7 @@ const ESCAPE_RE = /[&<>"']/g;
 
 export function escape(value: unknown): string {
   if (value === null || value === undefined) return '';
+  // oxlint-disable-next-line typescript/no-base-to-string -- deliberately stringifies any value
   return String(value).replace(ESCAPE_RE, (c) => ESCAPE_MAP[c] ?? c);
 }
 

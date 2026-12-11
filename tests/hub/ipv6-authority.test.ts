@@ -34,7 +34,7 @@ describe('IPv6 listen hosts', () => {
         method: 'GET',
         url: '/.well-known/openid-configuration',
       });
-      const { issuer } = res.json() as { issuer: string };
+      const { issuer } = res.json<{ issuer: string }>();
       expect(issuer).toBe('http://[::1]:8095');
       expect(() => new URL(issuer)).not.toThrow();
     } finally {

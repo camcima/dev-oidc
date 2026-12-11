@@ -16,15 +16,15 @@ async function runCli(argv: string[]): Promise<CliResult> {
   let exitCode: number | null = null;
   let stderr = '';
   process.argv = ['node', 'dev-oidc', ...argv];
-  process.exit = ((code?: number) => {
+  process.exit = (code?: number) => {
     if (exitCode === null) exitCode = code ?? 0;
     throw new Error(`__exit__:${code ?? 0}`);
-  }) as never;
+  };
   const oldWrite = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => {
+  process.stderr.write = (chunk: string | Uint8Array) => {
     stderr += typeof chunk === 'string' ? chunk : chunk.toString();
     return true;
-  }) as typeof process.stderr.write;
+  };
 
   const onUnhandled = (reason: unknown): void => {
     if (reason instanceof Error && reason.message.startsWith('__exit__')) return;

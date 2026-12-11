@@ -43,7 +43,7 @@ export function registerEventsRoute(app: FastifyInstance, deps: EventsDeps): voi
   // active connection).
   const active = new Set<ServerResponse>();
   app.addHook('preClose', () => {
-    for (const res of [...active]) {
+    for (const res of Array.from(active)) {
       if (!res.writableEnded) res.end();
     }
   });

@@ -127,10 +127,8 @@ export const HubConfigSchema = z
     tenants: z.array(TenantEntrySchema).default([]),
   })
   .superRefine((value, ctx) => {
-    rejectUnknownKeys(value as Record<string, unknown>, KNOWN_ROOT_KEYS, ctx, []);
-    rejectUnknownKeys(value.server as unknown as Record<string, unknown>, KNOWN_SERVER_KEYS, ctx, [
-      'server',
-    ]);
+    rejectUnknownKeys(value, KNOWN_ROOT_KEYS, ctx, []);
+    rejectUnknownKeys(value.server, KNOWN_SERVER_KEYS, ctx, ['server']);
 
     const seen = new Set<string>();
     for (const [i, t] of value.tenants.entries()) {
