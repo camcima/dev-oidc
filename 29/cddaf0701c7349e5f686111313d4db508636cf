@@ -1,0 +1,199 @@
+SECURITY.md
+  s_72b1d3d862207d::t_f5c724e4c48431 9
+src/server/cors.ts
+  s_72b1d3d862207d::t_8f957c01f5c8c8 16-20
+tests/cli/startup-error.test.ts
+  s_72b1d3d862207d::t_c1a2350a3c82ff 49-51,54-61
+  s_72b1d3d862207d::t_9b106b84a10925 67
+  s_72b1d3d862207d::t_0ff03b08240419 65
+  s_72b1d3d862207d::t_f7e644b125094a 70
+tests/admin/profile-revision.test.ts
+  s_72b1d3d862207d::t_90c345a6cff4dc 51-53
+  s_72b1d3d862207d::t_94da0e2995fce4 1-10,16-50,54-56
+  s_72b1d3d862207d::t_61fc1badbcbb3d 11-15
+tests/server/base-requests.test.ts
+  s_72b1d3d862207d::t_450477e8c29cd2 1-18,31-76
+  s_72b1d3d862207d::t_90c345a6cff4dc 19-30
+src/hub/tenant-state.ts
+  s_72b1d3d862207d::t_8a055a40529fdf 33-34
+src/hub/server.ts
+  s_72b1d3d862207d::t_191142ba3c8346 195-201
+  s_72b1d3d862207d::t_f49ea36dfdab11 106-112
+tests/shared/dev-server.ts
+  s_72b1d3d862207d::t_cd8b5705d75eaf 1-93
+src/shared/paths.ts
+  s_72b1d3d862207d::t_abc2c8ceba648a 55
+tests/oidc/token-grants.test.ts
+  s_72b1d3d862207d::t_a014377edba5c4 374-375
+  s_72b1d3d862207d::t_33ad9e4ba69baf 363
+  s_e63fba6b2fb987::t_6aa66625d0abea 164,199,384
+tests/hub/tls-public-url-warning.test.ts
+  s_72b1d3d862207d::t_87275204239b5b 16
+  s_72b1d3d862207d::t_9f8610b5469f21 1-15,17-24
+tests/admin/guard-proxy.test.ts
+  s_72b1d3d862207d::t_4b9ebae5e73965 1-115
+tests/integration/profile-description.test.ts
+  s_72b1d3d862207d::t_971b21a105fe4a 224
+tests/server/close-watcher.test.ts
+  s_72b1d3d862207d::t_44c69e419b7728 1-62
+tests/oidc/spec-strictness.test.ts
+  s_72b1d3d862207d::t_90c345a6cff4dc 57-59
+  s_72b1d3d862207d::t_98949a32160cc6 82
+  s_72b1d3d862207d::t_7641ead1d24ee1 1-56,60-81,83-122
+tests/cli/arguments.test.ts
+  s_72b1d3d862207d::t_5146c0e0055f0f 118-120
+  s_72b1d3d862207d::t_1280415ce66d74 1-117,121-136
+src/hub/loader.ts
+  s_72b1d3d862207d::t_8ff5c057e1a938 1
+  s_72b1d3d862207d::t_5eede2e74c1d01 7-8
+  s_72b1d3d862207d::t_2a809ad0188a44 108-111
+  s_72b1d3d862207d::t_f9d855a1eb71b0 72-79
+src/admin/guard.ts
+  s_72b1d3d862207d::t_d1dd7fea578151 3
+  s_72b1d3d862207d::t_299e7aab232fbe 137-141,144-165
+  s_72b1d3d862207d::t_2844851d6e7a86 207
+  s_72b1d3d862207d::t_90c345a6cff4dc 208
+  s_72b1d3d862207d::t_7a99237432bb37 216-223,225-235
+  s_72b1d3d862207d::t_87dcd49161dbb8 72-76,79-82
+  s_72b1d3d862207d::t_3559f31f05e8fb 5-6
+  s_72b1d3d862207d::t_214591ef2f37c3 171-176
+  s_72b1d3d862207d::t_328071a33c109e 33-44
+  s_72b1d3d862207d::t_25713f4f2e1115 52-56
+  s_72b1d3d862207d::t_b5fb6cd411753d 4,166
+src/server/base.ts
+  s_72b1d3d862207d::t_ae7f083e1f32af 152-153
+  s_72b1d3d862207d::t_354a71c42afbc7 3
+  s_72b1d3d862207d::t_07e38a7cdf93f0 10
+  s_72b1d3d862207d::t_5ecb9aaeb7e301 158
+  s_72b1d3d862207d::t_fb4c5ac9d88d40 1
+  s_72b1d3d862207d::t_1f3a17db6346db 41-96
+  s_72b1d3d862207d::t_15cac0a14fc645 20-21
+  s_72b1d3d862207d::t_f5453030f07a66 114-115
+src/oidc/authorize.ts
+  s_72b1d3d862207d::t_b382d2be3461b7 51-52
+  s_72b1d3d862207d::t_a7676f99964040 186-194
+src/admin/page.ts
+  s_72b1d3d862207d::t_2a35db3cf9147c 87
+  s_72b1d3d862207d::t_0014b658609a90 2
+  s_72b1d3d862207d::t_c54874e71c5130 242-243,246
+Dockerfile
+  s_72b1d3d862207d::t_6d60d3cc553512 82-85
+src/hub/schema.ts
+  s_72b1d3d862207d::t_effa26148dc91a 85
+src/oidc/discovery.ts
+  s_72b1d3d862207d::t_64a4c02f336201 74-76
+  s_72b1d3d862207d::t_a4f3f8efac7d78 19-20
+tests/admin/guard.test.ts
+  s_72b1d3d862207d::t_18747ef20c8cbc 31-32,36-41
+  s_72b1d3d862207d::t_f8ad6696b33e8b 268
+src/server.ts
+  s_72b1d3d862207d::t_e64d9161541cf9 139-144
+tests/hub/error-recovery.test.ts
+  s_72b1d3d862207d::t_d4e4806e7fc331 1-64
+tests/hub/hub-file-write.test.ts
+  s_72b1d3d862207d::t_b7b521fd815969 1-65
+src/cli/legacy.ts
+  s_72b1d3d862207d::t_722170e62922c0 117
+  s_72b1d3d862207d::t_56faddf0f137b7 12-17
+src/hub/registry.ts
+  s_72b1d3d862207d::t_37ff29e89d11ba 228
+  s_72b1d3d862207d::t_a67b2b473c3748 237
+  s_72b1d3d862207d::t_874d0caa6f7b19 12
+  s_72b1d3d862207d::t_969273d312b470 276-278
+  s_72b1d3d862207d::t_6826ad5e0f418c 156,163
+  s_72b1d3d862207d::t_e086458276b850 83-149
+tests/oidc/token.test.ts
+  s_72b1d3d862207d::t_5da08925e812f4 529
+  s_debed398a75817::t_16c7880d683f1c 71,115,144,203,390,444,490,599,610
+README.md
+  s_72b1d3d862207d::t_f1949a2d9b8d81 456
+  s_72b1d3d862207d::t_187af43e878528 524
+  s_72b1d3d862207d::t_0b87822b6f85e6 494-498
+  s_72b1d3d862207d::t_1d1cb63472a566 246
+  s_72b1d3d862207d::t_ab9811aad9a8a4 500
+  s_72b1d3d862207d::t_ceb7e79a4d53fc 492-493
+  s_72b1d3d862207d::t_563c7271e49804 556
+  s_72b1d3d862207d::t_2e628fa5ba4fa9 468-471
+  s_72b1d3d862207d::t_143ff14686f496 245
+  s_72b1d3d862207d::t_54083384659d8d 487
+  s_72b1d3d862207d::t_58c8c7c4120d1e 433-434
+src/config/writer.ts
+  s_72b1d3d862207d::t_2891b5ade26d57 17
+skills/dev-oidc-setup/SKILL.md
+  s_72b1d3d862207d::t_9b43168a66988e 230
+  s_72b1d3d862207d::t_811d61cb964e22 125
+src/oidc/token.ts
+  s_72b1d3d862207d::t_a76ea98c721ac6 344
+  s_72b1d3d862207d::t_506c3dfee72b3d 425-440
+  s_72b1d3d862207d::t_925830047c9bec 35-38
+  s_72b1d3d862207d::t_90c345a6cff4dc 275-276
+  s_72b1d3d862207d::t_9fdee8bc1f5280 2
+  s_72b1d3d862207d::t_5aecdc54ccedd4 292-305
+  s_72b1d3d862207d::t_904e9c9c75b2bc 412
+  s_72b1d3d862207d::t_af210eabb40aa5 7
+  s_72b1d3d862207d::t_caff3ac30c69cf 142-143,149-150,153-154,156-157
+  s_72b1d3d862207d::t_aa97af9beaf217 321-322
+  s_72b1d3d862207d::t_010d11a92be74f 384-388,392-393,396-397
+  s_72b1d3d862207d::t_1ccff18216afec 155
+  s_72b1d3d862207d::t_effcc98350fd0e 151-152
+  s_72b1d3d862207d::t_957a218d44bdf0 28-30
+  s_72b1d3d862207d::t_22f0eb07595d1f 242-244,246-249
+  s_72b1d3d862207d::t_8dba04c7d8e340 144-148
+  s_72b1d3d862207d::t_f328da65f65645 467
+.github/workflows/release-docker.yml
+  s_72b1d3d862207d::t_d0ac9aa60da877 14,28-94,101,126,148,170,195-196,215
+docs/tls.md
+  s_72b1d3d862207d::t_26e14453f4f131 87-88
+src/cli.ts
+  s_72b1d3d862207d::t_d18e58b9e544da 3
+  s_72b1d3d862207d::t_f79aa15280b51c 45-52
+  s_72b1d3d862207d::t_7f919a54883837 118
+  s_72b1d3d862207d::t_3641efcd643823 280
+  s_72b1d3d862207d::t_9fbcd29d509afd 9
+  s_72b1d3d862207d::t_480ebb831098ec 41
+  s_72b1d3d862207d::t_435b0c35134082 68,71-101
+  s_72b1d3d862207d::t_f595a1db6aa6e4 110-115
+  s_72b1d3d862207d::t_1f982496663528 179-180
+  s_72b1d3d862207d::t_a7ae9233412a4e 269-274
+src/admin/profiles-routes.ts
+  s_72b1d3d862207d::t_4a032cf10814e9 12-13
+  s_72b1d3d862207d::t_630a99a4eefd83 1
+  s_72b1d3d862207d::t_8e1bd1980d5380 117-125
+  s_72b1d3d862207d::t_6b682cae1a4e38 270-279
+src/login/page.ts
+  s_72b1d3d862207d::t_4f878285b9cea6 53
+pnpm-lock.yaml
+  s_72b1d3d862207d::t_473f027aff594f 2338-2339,2693,2702,2772,2843,3321,3462,3707,3913,4648
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29cddaf0701c7349e5f686111313d4db508636cf",
+  "prompts": {},
+  "sessions": {
+    "s_72b1d3d862207d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1170a578-16ac-4881-9b75-9ab075e7a8d3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    },
+    "s_debed398a75817": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8ff0044e-38bd-41d2-911c-22704b02b84d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    },
+    "s_e63fba6b2fb987": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "68e67e42-4b0c-447b-81ae-785264b5f80d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
