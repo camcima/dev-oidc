@@ -30,6 +30,8 @@ export interface ErrorTenantState {
   configPath: string;
   status: 'error';
   lastError: string;
+  /** Watches the broken config, so fixing the file brings the tenant back. */
+  watcher: ConfigWatcher | null;
 }
 
 export type TenantState = ActiveTenantState | ErrorTenantState;

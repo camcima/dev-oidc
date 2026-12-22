@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { parseConfig, readConfigDocument, type ConfigDocument } from '@/config/loader.js';
@@ -8,7 +9,8 @@ import {
   detectJsonFormat,
   writeConfigFile,
 } from '@/config/writer.js';
-import { profileDescription, type Config } from '@/config/schema.js';
+import { canonicalize } from '@/config/runtime.js';
+import { profileDescription, type Config, type Profile } from '@/config/schema.js';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import { httpUrl } from '@/shared/url-schema.js';
 
@@ -110,6 +112,15 @@ function mergeRawProfile(existing: RawProfile, patch: z.infer<typeof ProfilePatc
     else if (value !== undefined) next[field] = value;
   }
   return next;
+}
+
+/**
+ * Identifies one version of a profile. The edit form submits every field, so
+ * it sends the revision it was rendered from as `If-Match`; a save from a tab
+ * opened before another edit is then refused instead of undoing that edit.
+ */
+export function profileRevision(profile: Profile): string {
+  return `"${createHash('sha256').update(canonicalize(profile)).digest('base64url')}"`;
 }
 
 export const REDACTED = '[redacted]';
@@ -255,6 +266,16 @@ export function registerProfilesRoutes(app: FastifyInstance, deps: ProfilesRoute
         const idx = current.config.profiles.findIndex((p) => p.id === request.params.id);
         if (idx < 0) {
           return reply.code(404).send({ error: 'not_found' });
+        }
+        const expected = request.headers['if-match'];
+        if (expected !== undefined && expected !== '*') {
+          if (expected !== profileRevision(current.config.profiles[idx]!)) {
+            return reply.code(412).send({
+              error: 'profile_changed',
+              error_description:
+                'this profile was changed after the form was opened; reload and apply the edit again',
+            });
+          }
         }
         // A body.id that differs from the URL :id is a rename. Allow it only
         // when the new id doesn't already belong to another profile —

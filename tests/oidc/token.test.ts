@@ -68,7 +68,7 @@ function s256(verifier: string): string {
 describe('POST /token (authorization_code)', () => {
   it('exchanges a valid code for a verifiable access token', async () => {
     const { app, codes, keyMaterial } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -112,7 +112,7 @@ describe('POST /token (authorization_code)', () => {
 
   it('rejects with invalid_request when redirect_uri is missing', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -141,7 +141,7 @@ describe('POST /token (authorization_code)', () => {
 
   it('rejects with invalid_grant when redirect_uri does not match the code', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -200,7 +200,7 @@ describe('POST /token (authorization_code)', () => {
 
   it('rejects when the code has already been consumed', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -387,7 +387,7 @@ async function buildAppWithSecret() {
 describe('POST /token (ID-token fidelity claims)', () => {
   it('emits azp/at_hash/auth_time on the id_token and a scope-gated identity set', async () => {
     const { app, codes, keyMaterial } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -441,7 +441,7 @@ describe('POST /token (ID-token fidelity claims)', () => {
 
   it('keeps auth_time stable across a refresh', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -487,7 +487,7 @@ describe('POST /token (ID-token fidelity claims)', () => {
 });
 
 describe('POST /token credential lifetime after an invalid exchange', () => {
-  const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+  const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
 
   function issueCode(codes: CodeStore): string {
     return codes.issue({
@@ -526,7 +526,7 @@ describe('POST /token credential lifetime after an invalid exchange', () => {
 
     const bad = await exchange(app, {
       ...validParams(code),
-      code_verifier: 'wrong-verifier-wrong-verifier-wrong',
+      code_verifier: 'wrong-verifier-wrong-verifier-wrong-verifier',
     });
     expect(bad.statusCode).toBe(400);
     expect(bad.json().error_description).toBe('PKCE verifier mismatch');
@@ -596,7 +596,7 @@ describe('POST /token credential lifetime after an invalid exchange', () => {
 
 describe('POST /token (client_secret enforcement)', () => {
   function payload(extra: Record<string, string>): string {
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     return new URLSearchParams({
       grant_type: 'authorization_code',
       code_verifier: verifier,
@@ -607,7 +607,7 @@ describe('POST /token (client_secret enforcement)', () => {
   }
 
   function issue(codes: CodeStore): string {
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     return codes.issue({
       clientId: 'confidential-app',
       profileId: 'alice',

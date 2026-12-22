@@ -28,13 +28,17 @@ describe('buildAdminAllowedHosts', () => {
     expect(allowed.has('0.0.0.0:8095')).toBe(false);
   });
 
-  it('honors a configured publicUrl host', () => {
-    const allowed = buildAdminAllowedHosts({
+  it('honors a non-local publicUrl host only when opted in', () => {
+    const input = {
       listenHost: '127.0.0.1',
       listenPort: 8095,
       publicUrl: 'https://idp.example.com',
-    });
-    expect(allowed.has('idp.example.com')).toBe(true);
+    };
+    const has = (extra: object) =>
+      buildAdminAllowedHosts({ ...input, ...extra }).has('idp.example.com');
+    expect(has({})).toBe(false);
+    expect(has({ allowRemote: true })).toBe(true);
+    expect(has({ extraHosts: ['idp.example.com'] })).toBe(true);
   });
 });
 
@@ -261,6 +265,7 @@ describe('admin guard origin check', () => {
         listenHost: '127.0.0.1',
         listenPort: 8095,
         publicUrl: 'https://idp.example.com',
+        extraHosts: ['idp.example.com'],
       }),
       publicUrl: 'https://idp.example.com',
     });

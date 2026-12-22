@@ -52,7 +52,7 @@ export function isValidListenHost(host: string): boolean {
 
 // URL hostnames keep IPv6 addresses in brackets (`[::1]`), but mkcert only
 // accepts the bare address as a SAN.
-function stripIpv6Brackets(host: string): string {
+export function stripIpv6Brackets(host: string): string {
   return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
 }
 

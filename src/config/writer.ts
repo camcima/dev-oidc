@@ -14,7 +14,7 @@ export class ConfigNotWritableError extends Error {
     const reason = cause instanceof Error ? cause.message : String(cause);
     super(
       `the config file ${filePath} is not writable (${reason}). ` +
-        'Admin edits need a writable file: in Docker, drop `:ro` from the config mount.',
+        'Saving changes needs a writable file: in Docker, drop `:ro` from the config mount.',
       { cause },
     );
     this.name = 'ConfigNotWritableError';

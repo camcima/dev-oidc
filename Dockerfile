@@ -79,6 +79,10 @@ RUN mkdir -p /data /config && chown -R node:node /app /data /config
 USER node
 
 EXPOSE 8095
+# A TCP connect works for plain HTTP, TLS and hub mode alike. Override it
+# (`--health-cmd`, or `healthcheck:` in Compose) when listening on another port.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "require('net').connect(8095,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
 # Bind to 0.0.0.0 so the published port is reachable from the host. The CLI
 # refuses to start when binding bind-all without an explicit publicUrl, so
 # `DEV_OIDC_PUBLIC_URL` (set above) provides the default issuer URL. Override

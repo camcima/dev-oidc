@@ -242,6 +242,8 @@ Optional flags:
 | `--host <address>`   | `127.0.0.1` | Address to bind.                                  |
 | `--public-url <url>` | derived     | Issuer base URL reported in discovery and tokens. |
 
+These flags need `--config`. Without it `start` runs the Hub, which reads its settings from `hub.json`, so passing them is an error. `dev-oidc --version` prints the installed version.
+
 Or programmatically, e.g. in a Vitest `globalSetup`:
 
 ```ts
@@ -428,6 +430,8 @@ The `scope` parameter is propagated end-to-end:
 
 dev-oidc rotates refresh tokens on every use. The consumed token becomes invalid as soon as `/token` returns the new one. Apps that previously cached a single refresh token must capture and store the new `refresh_token` from each `/token` response.
 
+A refresh may send `scope` to ask for less than was originally granted; the next refresh can still ask for the full grant. Asking for more is answered with `invalid_scope`. Leaving out `openid` returns no ID token.
+
 ---
 
 ## Endpoints
@@ -449,7 +453,7 @@ In **Hub mode**, every OIDC route is namespaced under the tenant slug; replace `
 
 The authorization-code flow uses **PKCE with S256**. No implicit flow. Client secrets are optional — see [Confidential clients](#confidential-clients) below.
 
-**When is PKCE required?** By default, public clients (no `clientSecret`) must send `code_challenge`; confidential clients may omit it, which is how Entra and Auth0 behave and what server-side stacks such as Spring Security expect. Set `clients[].requirePkce` to `true` or `false` to override per client. Whenever a `code_challenge` _is_ supplied, it is always verified at the token endpoint.
+**When is PKCE required?** By default, public clients (no `clientSecret`) must send `code_challenge`; confidential clients may omit it, which is how Entra and Auth0 behave and what server-side stacks such as Spring Security expect. Set `clients[].requirePkce` to `true` or `false` to override per client. Whenever a `code_challenge` _is_ supplied, it is always verified at the token endpoint. The `code_verifier` must be 43 to 128 characters (RFC 7636 §4.1), and sending one for a request that had no `code_challenge` is refused with `invalid_grant`.
 
 **Authorization errors.** Once `client_id` and `redirect_uri` are validated, errors are delivered by redirecting to the registered `redirect_uri` with `error`, `error_description` and the original `state` (RFC 6749 §4.1.2.1). An unknown `client_id` or an unregistered `redirect_uri` still returns `400` — there is nowhere safe to redirect. A failed code exchange revokes the code, as production IdPs do.
 
@@ -460,6 +464,10 @@ The authorization-code flow uses **PKCE with S256**. No implicit flow. Client se
 **Token responses** carry `Cache-Control: no-store` and `Pragma: no-cache`, including errors (RFC 6749 §5.1).
 
 **UserInfo** serves only tokens issued to a person. `client_credentials` access tokens carry `gty: "client-credentials"` and are rejected with `invalid_token`. Their `sub` is the client id, which is why config validation rejects a `clientId` equal to a profile id.
+
+**Request objects.** The `request` and `request_uri` parameters are not supported; they are answered with `request_not_supported` and `request_uri_not_supported`, and discovery says so.
+
+**Access token claims.** User access tokens carry the `client_id` they were issued to (RFC 9068 §2.2).
 
 **Logout.** When `client_id` or `id_token_hint` is sent, `post_logout_redirect_uri` must be registered for that client. When both are sent, the hint must have been issued to that `client_id` (RP-Initiated Logout 1.0 §2), or the request is answered with `400 invalid_request`. A repeated or empty `client_id` is rejected the same way.
 
@@ -476,14 +484,20 @@ CORS allows loopback origins (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`
 Visit `http://localhost:8095/admin` to:
 
 - View all configured profiles.
-- Add, edit, or delete profiles, including the optional **Description** shown on the login card (it is never sent in tokens). Leaving it blank removes it. Each change is applied to the config file as it currently is on disk, so an edit you saved a moment earlier is kept. The file is replaced atomically when its directory is writable; a bind-mounted file (the Docker setup) is rewritten in place instead. If the file does not validate at that moment, the admin API answers `409 config_invalid` and leaves it untouched. If it cannot be written at all (for example a `:ro` mount), the API answers `503 config_not_writable` and names the file. If something else writes the file between the read and the save (your editor, or a second dev-oidc serving the same file), the edit is abandoned with `409 config_changed` so the other change survives; reload and apply it again.
+- Add, edit, or delete profiles, including the optional **Description** shown on the login card (it is never sent in tokens). Leaving it blank removes it. Each change is applied to the config file as it currently is on disk, so an edit you saved a moment earlier is kept. The file is replaced atomically when its directory is writable; a bind-mounted file (the Docker setup) is rewritten in place instead. If the file does not validate at that moment, the admin API answers `409 config_invalid` and leaves it untouched. If it cannot be written at all (for example a `:ro` mount), the API answers `503 config_not_writable` and names the file. If something else writes the file between the read and the save (your editor, or a second dev-oidc serving the same file), the edit is abandoned with `409 config_changed` so the other change survives; reload and apply it again. A save from an edit form opened before the profile last changed is refused with `412 profile_changed`; API callers can get the same protection by sending the profile's revision as `If-Match`.
 - View the full raw config.
 
 The admin UI subscribes to a Server-Sent Events stream at `/admin/events`. When the JSON config file is edited externally (by another tool, another human, or a coding agent), a "Config changed on disk" banner appears so you can reload.
 
-**No authentication on `/admin`.** Admin routes reject requests whose `Host`, `Origin`, or `Sec-Fetch-Site` header points to another site, which stops DNS-rebinding and cross-site form attacks from a browser. Those headers are chosen by the client, so they do not stop a script on another machine. That is the job of the peer-address check: admin routes answer only clients connecting from loopback, even when dev-oidc listens on `0.0.0.0`. Other clients get `403`.
+**No authentication on `/admin`.** Admin routes reject requests whose `Host`, `Origin`, or `Sec-Fetch-Site` header points to another site, which stops DNS-rebinding and cross-site form attacks from a browser. Those headers are chosen by the client, so they do not stop a script on another machine. That is the job of the peer-address check: admin routes answer only clients on this machine, even when dev-oidc listens on `0.0.0.0`. Other clients get `403`.
 
-`DEV_OIDC_ADMIN_ALLOW_REMOTE=1` turns that check off. The Docker image sets it, because published-port traffic reaches the container from the Docker bridge, not from loopback; there, publishing the port as `127.0.0.1:8095:8095` is what keeps the admin API on your machine. If you deliberately expose dev-oidc on a network, put it behind a firewall, reverse-proxy auth, or a VPN. dev-oidc is a development tool, not a production service.
+**Proxies and tunnels.** A reverse proxy or tunnel (nginx, ngrok, cloudflared) on the same machine makes remote clients look local. Admin routes therefore refuse requests that carry a forwarding header such as `X-Forwarded-For`, and requests for a `publicUrl` host name that is not local. If your `publicUrl` uses a custom name that only points at your own machine (an `/etc/hosts` entry, say), list it in `DEV_OIDC_ADMIN_ALLOWED_HOSTS` (comma-separated); `localhost` and `*.localhost` need no entry. Do not list a name that a tunnel or proxy serves to others.
+
+A proxy that rewrites `Host` to the address it connects to and adds no forwarding header, which is what a bare nginx `proxy_pass` does, looks exactly like a local client and cannot be detected. Always have a proxy that others can reach block `/admin`.
+
+**Unknown host names.** The OIDC routes still answer any `Host`, but dev-oidc logs a warning the first time it sees a name that is neither local nor the `publicUrl`. A container name is expected there; a name you do not recognise may be a DNS-rebinding attempt.
+
+`DEV_OIDC_ADMIN_ALLOW_REMOTE=1` turns these peer, proxy and `publicUrl` checks off. The Docker image sets it, because published-port traffic reaches the container from the Docker bridge, not from loopback; there, publishing the port as `127.0.0.1:8095:8095` is what keeps the admin API on your machine. If you deliberately expose dev-oidc on a network, put it behind a firewall, reverse-proxy auth, or a VPN. dev-oidc is a development tool, not a production service.
 
 From the login page itself, a small "Manage profiles →" link jumps to `/admin` for quick iteration.
 
@@ -507,7 +521,7 @@ Caveat: Google access tokens are opaque; dev-oidc's are signed JWTs (more useful
 - **Development only.** Not suitable for production use under any circumstances.
 - **Single tenant per Docker container.** The Docker image runs in legacy single-tenant mode. Use Hub mode (CLI) for multi-tenant local development.
 - **In-memory session state.** Authorization codes (60 s TTL) and refresh tokens (8 h default) are held in memory. A server restart invalidates all active codes and refresh tokens. Persistent session storage is intentionally out of scope. Signing keys can be persisted across restarts via `signingKey.source: "file:<path>"` (see [Signing-key persistence](#signing-key-persistence)).
-- **Partial config hot-reload.** Edits to `clients`, `profiles`, `branding`, `subjectClaim`, `tokenTtlSeconds`, and `refreshTokenTtlSeconds` apply on the next request after the file watcher fires. A changed `refreshTokenTtlSeconds` applies to refresh tokens issued after the change; tokens already issued keep their expiry. Edits to `signingKey` (kid/alg/source) require a process restart — or, in Hub mode, `dev-oidc unregister <slug> && dev-oidc register <path>` — because they're baked into the per-tenant key material at activation time. Live-rotating a signing key would invalidate every JWT minted before the rotation; that's not a hot-reload behavior we want.
+- **Partial config hot-reload.** In Hub mode, a tenant whose config failed to load comes back as soon as the file is fixed. Edits to `clients`, `profiles`, `branding`, `subjectClaim`, `tokenTtlSeconds`, and `refreshTokenTtlSeconds` apply on the next request after the file watcher fires. A changed `refreshTokenTtlSeconds` applies to refresh tokens issued after the change; tokens already issued keep their expiry. Edits to `signingKey` (kid/alg/source) require a process restart — or, in Hub mode, `dev-oidc unregister <slug> && dev-oidc register <path>` — because they're baked into the per-tenant key material at activation time. Live-rotating a signing key would invalidate every JWT minted before the rotation; that's not a hot-reload behavior we want.
 - **Signing key rotates on every restart** unless `source: "file:<path>"` is set.
 - **No authentication on `/admin`.**
 - **Logout without redirect.** When `/logout` is called without a `post_logout_redirect_uri`, the server returns a 200 HTML "Signed out" page with a link back to `/`. If a registered `post_logout_redirect_uri` is provided, the normal 302 redirect applies.
@@ -539,7 +553,7 @@ grant.
 ## Troubleshooting
 
 **Browser shows `CORS error` when calling `/.well-known/openid-configuration`:**
-dev-oidc enables permissive CORS by default. If you still see errors, the browser is probably loading a cached version of the page before dev-oidc added CORS headers. Hard-refresh (Cmd/Ctrl+Shift+R).
+dev-oidc allows loopback origins and every origin registered in a client's `redirectUris` or `postLogoutRedirectUris`. If your app runs anywhere else, such as a LAN address or a custom domain, register its URL there.
 
 **API returns 401 "JWT verification failed" right after dev-oidc restarts:**
 Your API's JWKS cache still has the old public key, but dev-oidc rotated it. Either restart your API, or enable [signing-key persistence](#signing-key-persistence).

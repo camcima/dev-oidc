@@ -50,6 +50,7 @@ export function renderLoginPage(input: RenderLoginPageInput): string {
       <body>
         ${logo}
         <h1>${branding.title}</h1>
+        ${profiles.length === 0 && html`<p>No profiles configured. Add one to sign in.</p>`}
         <div class="grid">${tiles}</div>
         ${adminLink}
       </body>

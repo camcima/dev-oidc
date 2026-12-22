@@ -1,5 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { formatHost, formatHostPort, isBindAllHost } from '@/hub/issuer.js';
+import { isLoopbackHostname } from '@/server/cors.js';
+
+export const ADMIN_ALLOW_REMOTE_ENV = 'DEV_OIDC_ADMIN_ALLOW_REMOTE';
+export const ADMIN_ALLOWED_HOSTS_ENV = 'DEV_OIDC_ADMIN_ALLOWED_HOSTS';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
 
@@ -26,6 +30,18 @@ export interface BuildAllowedHostsInput {
   listenHost: string;
   listenPort: number;
   publicUrl?: string | undefined;
+  /** Accept the publicUrl host whatever it is; set with `allowRemote`. */
+  allowRemote?: boolean;
+  /** Extra host names that reach dev-oidc from this machine only. */
+  extraHosts?: readonly string[];
+}
+
+/** Reads the comma-separated host names that may serve the admin UI. */
+export function adminAllowedHostsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
+  return (env[ADMIN_ALLOWED_HOSTS_ENV] ?? '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 /**
@@ -33,6 +49,11 @@ export interface BuildAllowedHostsInput {
  * routes. Used to defend against DNS rebinding: an attacker's page resolves
  * a malicious hostname to 127.0.0.1, but the Host header carries that
  * hostname and gets rejected here.
+ *
+ * The publicUrl host is accepted only when it is a loopback name, is listed in
+ * `extraHosts`, or remote access is allowed. Any other public name may belong
+ * to a proxy or tunnel on this machine, whose remote clients all arrive from
+ * loopback and so pass the peer-address check.
  */
 export function buildAdminAllowedHosts(input: BuildAllowedHostsInput): Set<string> {
   const allowed = new Set<string>();
@@ -48,9 +69,17 @@ export function buildAdminAllowedHosts(input: BuildAllowedHostsInput): Set<strin
       allowed.add(lb);
     }
   }
+  const extraHosts = input.extraHosts ?? [];
+  for (const name of extraHosts) {
+    allowed.add(name);
+    allowed.add(`${name}${portSuffix}`);
+  }
   if (input.publicUrl) {
     const url = safeParseUrl(input.publicUrl);
-    if (url) {
+    if (
+      url &&
+      (input.allowRemote || isLoopbackHostname(url.hostname) || extraHosts.includes(url.hostname))
+    ) {
       allowed.add(url.host);
       allowed.add(url.hostname);
     }
@@ -96,8 +125,6 @@ export interface AdminGuardOptions {
   publicUrl?: string | undefined;
 }
 
-export const ADMIN_ALLOW_REMOTE_ENV = 'DEV_OIDC_ADMIN_ALLOW_REMOTE';
-
 /** Reads the remote-admin opt-in. Only an explicit yes turns it on. */
 export function adminAllowRemoteFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env[ADMIN_ALLOW_REMOTE_ENV]?.trim().toLowerCase();
@@ -107,17 +134,46 @@ export function adminAllowRemoteFromEnv(env: NodeJS.ProcessEnv = process.env): b
 /** 127.0.0.0/8, ::1, and IPv4 loopback seen through a dual-stack socket. */
 export function isLoopbackAddress(address: string | undefined): boolean {
   if (address === undefined) return false;
-  const v4 = address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
-  return address === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v4);
+  return address === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(unmapIpv4(address));
 }
+
+function unmapIpv4(address: string): string {
+  return address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
+}
+
+/**
+ * The address a client on this machine used when it connected to one of the
+ * machine's own non-loopback addresses: both ends of the socket are then the
+ * same. A remote client cannot complete a handshake from the server's address.
+ */
+function ownAddressOf(socket: FastifyRequest['socket']): string | undefined {
+  const { remoteAddress, localAddress } = socket;
+  return remoteAddress !== undefined && remoteAddress === localAddress
+    ? unmapIpv4(remoteAddress)
+    : undefined;
+}
+
+// Any of these means a proxy relayed the request, so the peer address is the
+// proxy's and says nothing about where the client is.
+const FORWARDING_HEADERS = [
+  'forwarded',
+  'via',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-real-ip',
+  'cf-connecting-ip',
+] as const;
 
 /**
  * Registers an `onRequest` hook that protects `/admin` and `/admin/...`
  * routes from other machines and from cross-origin attacks.
  *
- * - Other machines: unless `allowRemote` is set, the peer address must be
- *   loopback. Every header below is chosen by the client, so this is the only
- *   check a non-browser client on the network cannot get around.
+ * - Other machines: unless `allowRemote` is set, the peer must be on this
+ *   machine (loopback, or connecting from the address it connected to). Every
+ *   header below is chosen by the client, so this is the only check a
+ *   non-browser client on the network cannot get around.
+ * - Proxies on this machine: unless `allowRemote` is set, a request carrying a
+ *   forwarding header is refused, since its peer is the proxy, not the client.
  * - DNS rebinding: requires `Host` to be in `allowedHosts`.
  * - CSRF: rejects requests where `Sec-Fetch-Site` is cross-site/same-site,
  *   or where `Origin` (or, when it is absent, `Referer`) is not exactly this
@@ -148,7 +204,8 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
     void reply.header('X-Frame-Options', 'DENY');
     void reply.header('Content-Security-Policy', "frame-ancestors 'none'");
 
-    if (!allowRemote && !isLoopbackAddress(req.socket.remoteAddress)) {
+    const ownAddress = ownAddressOf(req.socket);
+    if (!allowRemote && ownAddress === undefined && !isLoopbackAddress(req.socket.remoteAddress)) {
       void reply.code(403).send({
         error: 'forbidden',
         error_description: `admin routes only answer clients on this machine; set ${ADMIN_ALLOW_REMOTE_ENV}=1 to allow others (the admin API has no login)`,
@@ -156,11 +213,26 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
       return;
     }
 
+    if (!allowRemote && FORWARDING_HEADERS.some((name) => req.headers[name] !== undefined)) {
+      void reply.code(403).send({
+        error: 'forbidden',
+        error_description: `admin routes do not answer requests relayed by a proxy; set ${ADMIN_ALLOW_REMOTE_ENV}=1 to allow them (the admin API has no login)`,
+      });
+      return;
+    }
+
     const host = req.headers.host;
-    if (!host || !allowedHosts.has(normalizeHostHeader(host))) {
-      void reply
-        .code(403)
-        .send({ error: 'forbidden', error_description: 'host header not allowed' });
+    // Reaching the machine by its own address needs no allowlist entry: the
+    // Host is then that literal address, which DNS rebinding cannot forge.
+    const isOwnAddress =
+      host !== undefined &&
+      ownAddress !== undefined &&
+      safeParseUrl(`http://${host}`)?.hostname === formatHost(ownAddress);
+    if (!host || !(isOwnAddress || allowedHosts.has(normalizeHostHeader(host)))) {
+      void reply.code(403).send({
+        error: 'forbidden',
+        error_description: `host header not allowed; if this name reaches dev-oidc from this machine only, list it in ${ADMIN_ALLOWED_HOSTS_ENV}`,
+      });
       return;
     }
 

@@ -161,7 +161,7 @@ describe('client_credentials grant', () => {
 describe('a failed code exchange burns the authorization code', () => {
   it('rejects a retry with the correct verifier after a PKCE mismatch', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -196,7 +196,7 @@ describe('a failed code exchange burns the authorization code', () => {
 
   it('burns the code when the redirect_uri does not match', async () => {
     const { app, codes } = await buildApp();
-    const verifier = 'verifier-0123456789abcdef0123456789abcdef';
+    const verifier = 'verifier-0123456789abcdef0123456789abcdef01';
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
@@ -360,7 +360,7 @@ describe('authorization codes issued without a PKCE challenge', () => {
     await app.close();
   });
 
-  it('ignores a stray code_verifier when no challenge was stored', async () => {
+  it('refuses a code_verifier when no challenge was stored', async () => {
     const { app, codes } = await buildApp([client({ clientSecret: 's3cret' })]);
     const res = await post(app, {
       grant_type: 'authorization_code',
@@ -371,7 +371,8 @@ describe('authorization codes issued without a PKCE challenge', () => {
       redirect_uri: 'http://localhost:5173/cb',
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('invalid_grant');
     await app.close();
   });
 
@@ -380,7 +381,7 @@ describe('authorization codes issued without a PKCE challenge', () => {
     const code = codes.issue({
       clientId: 'my-app',
       profileId: 'alice',
-      codeChallenge: s256('verifier-0123456789abcdef0123456789abcdef'),
+      codeChallenge: s256('verifier-0123456789abcdef0123456789abcdef01'),
       nonce: '',
       redirectUri: 'http://localhost:5173/cb',
       scope: 'openid',
