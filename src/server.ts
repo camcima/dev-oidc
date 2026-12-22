@@ -136,6 +136,12 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
       corsOrigins: () => configuredOrigins([runtime.get()], options.publicUrl ?? tenant.issuer),
     });
 
+    // Tied to the app, so closing it directly does not leave the watcher
+    // keeping the process alive.
+    app.addHook('onClose', async () => {
+      await watcher?.close();
+    });
+
     // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
     app.get('/.well-known/openid-configuration', async () => buildTenantDiscovery(tenant));
 
@@ -172,7 +178,6 @@ export async function createDevOidcServer(options: CreateServerOptions): Promise
       app,
       tenant,
       close: async () => {
-        if (watcher) await watcher.close();
         await app.close();
       },
     };

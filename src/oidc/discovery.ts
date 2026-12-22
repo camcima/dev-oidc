@@ -16,6 +16,8 @@ export interface DiscoveryDocument {
   id_token_signing_alg_values_supported: readonly string[];
   scopes_supported: readonly string[];
   token_endpoint_auth_methods_supported: readonly string[];
+  request_parameter_supported: boolean;
+  request_uri_parameter_supported: boolean;
 }
 
 export interface DiscoveryInput {
@@ -69,5 +71,8 @@ export function buildDiscoveryDocument(input: DiscoveryInput): DiscoveryDocument
     id_token_signing_alg_values_supported: [input.signingAlg],
     scopes_supported: ['openid', 'profile', 'email'],
     token_endpoint_auth_methods_supported: input.authMethods,
+    // Stated because an omitted request_uri_parameter_supported means true.
+    request_parameter_supported: false,
+    request_uri_parameter_supported: false,
   };
 }

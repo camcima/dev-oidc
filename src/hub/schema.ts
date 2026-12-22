@@ -82,7 +82,7 @@ const TlsSchema = z
 // like `pubicUrl` without a word, and destroyed the "//" comment keys the
 // shipped examples/hub.json relies on whenever the CLI rewrote the file.
 const ServerSchema = z.looseObject({
-  port: z.number().int().positive().default(8095),
+  port: z.number().int().positive().max(65535).default(8095),
   // The host is also the first default TLS hostname, so it obeys the same
   // rule that keeps mkcert's arguments from being read as flags.
   host: z

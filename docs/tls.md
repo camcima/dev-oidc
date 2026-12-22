@@ -84,6 +84,8 @@ The corresponding `hub.json`:
 
 Add `127.0.0.1 dev-oidc.localhost` to your `/etc/hosts` so the SAN resolves locally.
 
+On a native install, a `publicUrl` name outside `.localhost` (such as `idp.example.test`) must be listed in `DEV_OIDC_ADMIN_ALLOWED_HOSTS` to open the admin UI under it.
+
 ## Hub-mode `hub.json` schema
 
 The `server.tls` block has four valid shapes:

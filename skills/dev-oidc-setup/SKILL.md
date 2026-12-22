@@ -122,7 +122,7 @@ dev-oidc start                               # listens on 127.0.0.1:8095, watche
 
 Other Hub commands worth knowing:
 
-- `dev-oidc unregister <slug>` — remove a tenant. Required before changing `signingKey` or `refreshTokenTtlSeconds` (those are baked in at activation).
+- `dev-oidc unregister <slug>` — remove a tenant. Required before a changed `signingKey` takes effect (it is baked in at activation).
 - `dev-oidc list` — print registered tenants with their slugs and computed issuer URLs.
 
 The Hub watches `hub.json` (~200 ms debounce) — register/unregister take effect with no restart.
@@ -227,7 +227,7 @@ Don't run anything yourself unless the user asks. The user is in control of thei
 
 The user wants to change something in an existing `dev-oidc.config.json`. Read the file first; the whole file is small enough to hold in context. If it carries `issuer`, `host`, or `port` (v0.1 leftovers), strip them as part of the edit — the v0.2 schema rejects them. Make the requested change in place. Common edits are listed in [Edit recipes](#edit-recipes).
 
-After any edit, mention hot-reload behavior: `clients`, `profiles`, `branding`, `subjectClaim`, and `tokenTtlSeconds` reload live. Edits to `signingKey` (kid/alg/source) and `refreshTokenTtlSeconds` require a restart in legacy mode, or `dev-oidc unregister <slug> && dev-oidc register <path>` in Hub mode — they are baked into per-tenant key material and the refresh-token store at activation time.
+After any edit, mention hot-reload behavior: `clients`, `profiles`, `branding`, `subjectClaim`, `tokenTtlSeconds`, and `refreshTokenTtlSeconds` reload live. Edits to `signingKey` (kid/alg/source) require a restart in legacy mode, or `dev-oidc unregister <slug> && dev-oidc register <path>` in Hub mode — it is baked into per-tenant key material at activation time.
 
 Note: bind-mounted files in Docker Desktop on macOS / WSL2 sometimes miss the watch event, in which case `docker compose restart dev-oidc` is the simplest workaround. Mention this only if the user is on Docker.
 

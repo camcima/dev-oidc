@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       latest:
-        description: 'Also tag the image as :latest (ignored for prereleases)'
+        description: 'Also tag the image as :latest (only ever applies to the highest stable version)'
         required: false
         type: boolean
         default: true
@@ -25,102 +25,22 @@ env:
   REGISTRY_IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  # Build each architecture on its OWN native runner. The previous single-job
-  # build emulated linux/arm64 through QEMU on an amd64 runner, and Node under
-  # QEMU-emulated arm64 intermittently deadlocks — a build that normally takes
-  # ~3 minutes would occasionally hang until the 6-hour job timeout. Native
-  # arm64 runners remove the emulation entirely, so there is no QEMU step here.
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux/amd64
-            runner: ubuntu-24.04
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    # A native build takes about 3 minutes; this stops a hung one long before
-    # the 6-hour default.
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
+  # Everything that can refuse a release runs here, before anything is built.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.tags.outputs.sha }}
+      version: ${{ steps.tags.outputs.version }}
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
-      - name: Prepare platform pair
-        run: |
-          platform="${{ matrix.platform }}"
-          # Artifact names cannot contain '/', so linux/amd64 -> linux-amd64.
-          echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
+          # Full history, branches and tags, for the checks below.
+          fetch-depth: 0
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Push each single-platform image by digest (no tag). The digests are
-      # stitched into one multi-platform manifest list under the real tags in
-      # the merge job below.
-      - name: Build and push by digest
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: ${{ matrix.platform }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
-
-      - name: Export digest
-        run: |
-          mkdir -p "${{ runner.temp }}/digests"
-          digest="${{ steps.build.outputs.digest }}"
-          touch "${{ runner.temp }}/digests/${digest#sha256:}"
-
-      - name: Upload digest
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: digests-${{ env.PLATFORM_PAIR }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
-  # Assemble the per-arch digests into a single multi-arch manifest list and
-  # publish it under the computed tags (:<version> and, when appropriate,
-  # :latest). This is a lightweight metadata-only step — no image build.
-  merge:
-    runs-on: ubuntu-latest
-    needs: build
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Download digests
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: ${{ runner.temp }}/digests
-          pattern: digests-*
-          merge-multiple: true
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Compute image tags
+      - name: Check the tag and compute image tags
         id: tags
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -148,38 +68,132 @@ jobs:
             echo "::error::'${SHOWN}' is not a version tag (expected v<major>.<minor>.<patch>, optionally followed by -<prerelease>)"
             exit 1
           fi
+          # Same rule as release.yml: only a commit already on main publishes.
+          SHA="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
+          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
+            echo "::error::${TAG} points at ${SHA}, which is not on main"
+            exit 1
+          fi
           VERSION="${TAG#v}"
           REPO="ghcr.io/${REPOSITORY}"
           TAGS="${REPO}:${VERSION}"
-          # Decide whether to also move :latest. A prerelease (any version
-          # containing '-', e.g. v0.1.0-alpha.1) never does, whichever way
-          # the run started: a manual run after an alpha used to move :latest
-          # because the `latest` input defaults to true. Otherwise a manual
-          # run honors the input and a tag push moves it.
-          if [ "${VERSION#*-}" != "$VERSION" ]; then
-            LATEST="false"
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            LATEST="$INPUT_LATEST"
-          else
-            LATEST="true"
-          fi
-          if [ "$LATEST" = "true" ]; then
+          # :latest moves only to the highest stable version, so neither a
+          # prerelease nor a backport (v0.10.1 after v0.11.0) takes it. A
+          # manual run can also decline it.
+          HIGHEST="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+          if [ "$TAG" = "$HIGHEST" ] && { [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INPUT_LATEST" = "true" ]; }; then
             TAGS="${TAGS}"$'\n'"${REPO}:latest"
           fi
           {
-            echo "tag=${TAG}"
+            echo "sha=${SHA}"
             echo "version=${VERSION}"
             echo "tags<<EOF"
             echo "${TAGS}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+  # Build each architecture on its OWN native runner. The previous single-job
+  # build emulated linux/arm64 through QEMU on an amd64 runner, and Node under
+  # QEMU-emulated arm64 intermittently deadlocks — a build that normally takes
+  # ~3 minutes would occasionally hang until the 6-hour job timeout. Native
+  # arm64 runners remove the emulation entirely, so there is no QEMU step here.
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # A native build takes about 3 minutes; this stops a hung one long before
+    # the 6-hour default.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Prepare platform pair
+        run: |
+          platform="${{ matrix.platform }}"
+          # Artifact names cannot contain '/', so linux/amd64 -> linux-amd64.
+          echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Push each single-platform image by digest (no tag). The digests are
+      # stitched into one multi-platform manifest list under the real tags in
+      # the merge job below.
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
+          outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+
+      - name: Export digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Assemble the per-arch digests into a single multi-arch manifest list and
+  # publish it under the computed tags (:<version> and, when appropriate,
+  # :latest). This is a lightweight metadata-only step — no image build.
+  merge:
+    runs-on: ubuntu-latest
+    needs: [prepare, build]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create manifest list and push
         working-directory: ${{ runner.temp }}/digests
         env:
           REGISTRY_IMAGE: ${{ env.REGISTRY_IMAGE }}
-          VERSION: ${{ steps.tags.outputs.version }}
-          TAGS: ${{ steps.tags.outputs.tags }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
           set -euo pipefail
           # One --tag per computed tag; one source ref per per-arch digest.
@@ -198,5 +212,5 @@ jobs:
       - name: Inspect
         env:
           REGISTRY_IMAGE: ${{ env.REGISTRY_IMAGE }}
-          VERSION: ${{ steps.tags.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: docker buildx imagetools inspect "${REGISTRY_IMAGE}:${VERSION}"
