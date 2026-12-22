@@ -43,7 +43,8 @@ devDependencies they need.
 - **pre-commit** (in parallel): `oxlint --deny-warnings` and `oxfmt --check` on staged files, plus
   `gitleaks git --pre-commit --staged --redact` when [gitleaks](https://github.com/gitleaks/gitleaks) is installed
 - **commit-msg**: commitlint validates the message against Conventional Commits
-- **pre-push**: gitleaks over the commits being pushed (`@{u}..HEAD`), when installed
+- **pre-push**: gitleaks over the commits being pushed (`@{u}..HEAD`, or `origin/main..HEAD` on a
+  branch with no upstream), when installed
 
 The type check is not a hook; `pnpm run lint` runs it, and CI does too. Please don't bypass the
 hooks (`--no-verify`): if a check fails, fix the root cause.
