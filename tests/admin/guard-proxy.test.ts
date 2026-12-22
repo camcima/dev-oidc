@@ -92,7 +92,23 @@ describe.skipIf(lanAddress === undefined)('admin access by LAN address', () => {
         .on('error', reject);
     });
 
-  it('serves a client on this machine', async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // A proxy on this machine can connect to this address too, for clients
+  // elsewhere, so the socket alone does not show who is asking.
+  it('is refused unless the address is listed', async () => {
+    vi.stubEnv('DEV_OIDC_ADMIN_ALLOWED_HOSTS', '');
+    const { app } = await startDevServer({ listenHost: lanAddress!, listenPort: 8095 });
+    await app.listen({ host: lanAddress!, port: 0 });
+    const { port } = app.server.address() as AddressInfo;
+    expect(await get(lanAddress!, port)).toBe(403);
+    await app.close();
+  });
+
+  it('serves a client on this machine when the address is listed', async () => {
+    vi.stubEnv('DEV_OIDC_ADMIN_ALLOWED_HOSTS', lanAddress);
     const { app } = await startDevServer({ listenHost: lanAddress!, listenPort: 8095 });
     await app.listen({ host: lanAddress!, port: 0 });
     const { port } = app.server.address() as AddressInfo;
@@ -100,7 +116,8 @@ describe.skipIf(lanAddress === undefined)('admin access by LAN address', () => {
     await app.close();
   });
 
-  it('serves a client on this machine when listening on every interface', async () => {
+  it('serves a listed address when listening on every interface', async () => {
+    vi.stubEnv('DEV_OIDC_ADMIN_ALLOWED_HOSTS', lanAddress);
     const { app } = await startDevServer({
       listenHost: '0.0.0.0',
       publicUrl: 'http://localhost:8095',

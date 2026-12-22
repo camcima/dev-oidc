@@ -144,15 +144,17 @@ export async function createBaseApp(options: BaseAppOptions): Promise<FastifyIns
   }
 
   const adminAllowRemote = options.adminAllowRemote ?? adminAllowRemoteFromEnv();
+  const extraHosts = adminAllowedHostsFromEnv();
   registerAdminGuard(app, {
     allowedHosts: buildAdminAllowedHosts({
       listenHost: options.listenHost,
       listenPort: options.listenPort,
       publicUrl: options.publicUrl,
       allowRemote: adminAllowRemote,
-      extraHosts: adminAllowedHostsFromEnv(),
+      extraHosts,
     }),
     allowRemote: adminAllowRemote,
+    extraHosts,
     publicUrl: options.publicUrl,
   });
   registerHostWarning(app, options);

@@ -117,6 +117,8 @@ export interface AdminGuardOptions {
    * mapping (`-p 127.0.0.1:8095:8095`) is what keeps the admin API private.
    */
   allowRemote?: boolean;
+  /** Listed names; also the own addresses clients on this machine may use. */
+  extraHosts?: readonly string[];
   /**
    * The configured public URL. Its origin is accepted as same-origin too, for
    * a proxy that terminates TLS in front of dev-oidc: the browser's Origin is
@@ -144,12 +146,18 @@ function unmapIpv4(address: string): string {
 /**
  * The address a client on this machine used when it connected to one of the
  * machine's own non-loopback addresses: both ends of the socket are then the
- * same. A remote client cannot complete a handshake from the server's address.
+ * same. Only an address listed in `extraHosts` counts, because that client may
+ * be a proxy relaying for someone else.
  */
-function ownAddressOf(socket: FastifyRequest['socket']): string | undefined {
+function listedOwnAddress(
+  socket: FastifyRequest['socket'],
+  extraHosts: readonly string[],
+): string | undefined {
   const { remoteAddress, localAddress } = socket;
-  return remoteAddress !== undefined && remoteAddress === localAddress
-    ? unmapIpv4(remoteAddress)
+  if (remoteAddress === undefined || remoteAddress !== localAddress) return undefined;
+  const address = unmapIpv4(remoteAddress);
+  return extraHosts.includes(address) || extraHosts.includes(formatHost(address))
+    ? address
     : undefined;
 }
 
@@ -169,7 +177,7 @@ const FORWARDING_HEADERS = [
  * routes from other machines and from cross-origin attacks.
  *
  * - Other machines: unless `allowRemote` is set, the peer must be on this
- *   machine (loopback, or connecting from the address it connected to). Every
+ *   machine (loopback, or a listed address of this machine connecting to itself). Every
  *   header below is chosen by the client, so this is the only check a
  *   non-browser client on the network cannot get around.
  * - Proxies on this machine: unless `allowRemote` is set, a request carrying a
@@ -186,7 +194,7 @@ const FORWARDING_HEADERS = [
  * not protected — RP SPAs need cross-origin access to them.
  */
 export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOptions): void {
-  const { allowedHosts, allowRemote = false } = options;
+  const { allowedHosts, allowRemote = false, extraHosts = [] } = options;
   const publicOrigin = options.publicUrl ? safeParseUrl(options.publicUrl)?.origin : undefined;
 
   // oxlint-disable-next-line typescript/require-await -- Fastify handlers and hooks must stay async
@@ -204,11 +212,11 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
     void reply.header('X-Frame-Options', 'DENY');
     void reply.header('Content-Security-Policy', "frame-ancestors 'none'");
 
-    const ownAddress = ownAddressOf(req.socket);
+    const ownAddress = listedOwnAddress(req.socket, extraHosts);
     if (!allowRemote && ownAddress === undefined && !isLoopbackAddress(req.socket.remoteAddress)) {
       void reply.code(403).send({
         error: 'forbidden',
-        error_description: `admin routes only answer clients on this machine; set ${ADMIN_ALLOW_REMOTE_ENV}=1 to allow others (the admin API has no login)`,
+        error_description: `admin routes only answer clients on this machine; to use one of its own network addresses, list it in ${ADMIN_ALLOWED_HOSTS_ENV}; set ${ADMIN_ALLOW_REMOTE_ENV}=1 to allow others (the admin API has no login)`,
       });
       return;
     }
@@ -222,8 +230,8 @@ export function registerAdminGuard(app: FastifyInstance, options: AdminGuardOpti
     }
 
     const host = req.headers.host;
-    // Reaching the machine by its own address needs no allowlist entry: the
-    // Host is then that literal address, which DNS rebinding cannot forge.
+    // A listed own address is accepted on any port: the Host is then that
+    // literal address, which DNS rebinding cannot forge.
     const isOwnAddress =
       host !== undefined &&
       ownAddress !== undefined &&
