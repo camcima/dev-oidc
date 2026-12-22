@@ -181,15 +181,16 @@ and check the provenance badge on the package's npm page.
 ## Docker image
 
 `release-docker.yml` runs on every `v*` tag, alongside `release.yml`. It builds the `Dockerfile`
-natively for `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:<version>`. A
-stable version also moves `:latest`; a pre-release (any version with a `-`, such as
-`0.12.0-alpha.1`) never does. The image build installs with pnpm through Corepack, so it uses the
+natively for `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:<version>`. The
+highest stable version also moves `:latest`; a pre-release (any version with a `-`, such as
+`0.13.0-alpha.1`) or a backport to an older line never does. The workflow refuses a tag whose commit is
+not on `main`. The image build installs with pnpm through Corepack, so it uses the
 `packageManager` version.
 
 To re-publish a tag that already exists on origin, run the workflow by hand:
 
 ```bash
-gh workflow run release-docker.yml -f tag=v$VERSION                 # also moves :latest
+gh workflow run release-docker.yml -f tag=v$VERSION                 # moves :latest if this is the highest stable version
 gh workflow run release-docker.yml -f tag=v$VERSION -f latest=false
 ```
 

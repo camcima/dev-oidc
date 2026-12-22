@@ -154,7 +154,7 @@ Install dev-oidc as a devDependency and add a script:
     "dev:oidc": "dev-oidc start --config ./dev-oidc.config.json",
   },
   "devDependencies": {
-    "dev-oidc": "^0.11.0",
+    "dev-oidc": "^0.12.0",
   },
 }
 ```
@@ -177,7 +177,7 @@ TLS flags (v0.3+):
 ```bash
 docker run --rm -p 127.0.0.1:8095:8095 \
   -v "$(pwd)/dev-oidc.config.json:/config/config.json:ro" \
-  ghcr.io/camcima/dev-oidc:0.11.0
+  ghcr.io/camcima/dev-oidc:0.12.0
 ```
 
 Document the command somewhere durable (project README's local-dev section, a `scripts/dev-oidc.sh`, etc.). Don't invent a new docs structure if one exists.
@@ -282,7 +282,7 @@ Append this service to an existing `docker-compose.yml` (or place it in `docker-
 ```yaml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.11.0
+    image: ghcr.io/camcima/dev-oidc:0.12.0
     volumes:
       - ./dev-oidc.config.json:/config/config.json:ro
       # - dev-oidc-data:/data        # Uncomment if signingKey.source is "file:/data/..."
@@ -319,7 +319,7 @@ Same shape as above, but mount the host's mkcert state and pass `--tls`. Browser
 ```yaml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.11.0
+    image: ghcr.io/camcima/dev-oidc:0.12.0
     ports:
       - '127.0.0.1:8095:8095'
     volumes:
