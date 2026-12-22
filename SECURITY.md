@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are released against the latest published minor (currently 0.11.x), on npm and as the `ghcr.io/camcima/dev-oidc` image; there are no long-term support branches.
+Security fixes are released against the latest published minor (currently 0.12.x), on npm and as the `ghcr.io/camcima/dev-oidc` image; there are no long-term support branches.
 
 dev-oidc is a **development tool**. It is not suitable for production use. Signing keys are generated at startup unless `signingKey.source` points at a key file. Client secrets are optional and exist so applications can exercise client authentication; they are stored in plain text in the config file and protect nothing of value.
 

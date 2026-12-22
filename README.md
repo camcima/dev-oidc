@@ -138,7 +138,7 @@ Compose snippet (Linux/WSL):
 ```yaml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.11.0
+    image: ghcr.io/camcima/dev-oidc:0.12.0
     ports:
       - '127.0.0.1:8095:8095'
     volumes:
@@ -163,7 +163,7 @@ Same-port HTTP→HTTPS redirect via [`@httptoolkit/httpolyglot`](https://github.
 docker run --rm -p 127.0.0.1:8095:8095 \
   -v "$(pwd)/dev-oidc.config.json:/config/config.json:ro" \
   -v dev-oidc-data:/data \
-  ghcr.io/camcima/dev-oidc:0.11.0
+  ghcr.io/camcima/dev-oidc:0.12.0
 ```
 
 - `/config/config.json` — your config file (see [Config reference](#config-reference)). With `:ro`, the admin UI can show profiles but every edit answers `503 config_not_writable`. To edit profiles from the admin UI, drop `:ro`; the container's `node` user (uid 1000) needs write access to the file.
@@ -180,7 +180,7 @@ The image listens on port `8095` inside the container. If you map it to a differ
 # docker-compose.yml
 services:
   dev-oidc:
-    image: ghcr.io/camcima/dev-oidc:0.11.0
+    image: ghcr.io/camcima/dev-oidc:0.12.0
     volumes:
       - ./dev-oidc.config.json:/config/config.json:ro
       - dev-oidc-data:/data
@@ -599,7 +599,7 @@ dev-oidc ships to two registries: **npm** (the `dev-oidc` package) and **GHCR** 
 
 1. On a `chore/release-*` branch, `pnpm release <version>` (or `pnpm release:alpha`) bumps the version, writes the `CHANGELOG.md` section, builds, verifies the package and commits `chore(release): v<version>`. Open a PR and merge it.
 2. From an up-to-date `main`, `pnpm release:tag` creates and pushes the tag `v<version>`.
-3. The tag starts `release.yml`, which publishes the npm package with provenance and creates the GitHub Release, and `release-docker.yml`, which builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:<version>`. A stable version also moves `:latest`; a prerelease (any version with a `-`, such as `0.12.0-alpha.0`) never does.
+3. The tag starts `release.yml`, which publishes the npm package with provenance and creates the GitHub Release, and `release-docker.yml`, which builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/camcima/dev-oidc:<version>`. The highest stable version also moves `:latest`; a prerelease (any version with a `-`, such as `0.13.0-alpha.0`) or an older line never does.
 
 See [RELEASING.md](https://github.com/camcima/dev-oidc/blob/main/RELEASING.md) for the details, including re-publishing an image for an existing tag.
 
