@@ -46,18 +46,28 @@ async function runCli(argv: string[]): Promise<CliResult> {
 describe('dev-oidc top-level error handler', () => {
   it('still reports the original error when the logger cannot be built', async () => {
     // The handler used to build a fresh logger first; if that threw too, the
-    // real failure (here an unknown flag) was replaced by the logger error.
+    // real failure (here the hub refusing to start) was replaced by the
+    // logger error.
+    let built = false;
     vi.doMock('@/logger.js', () => ({
       createLogger: () => {
-        throw new Error('logger unavailable');
+        if (built) throw new Error('logger unavailable');
+        built = true;
+        return {};
+      },
+    }));
+    vi.doMock('@/hub/server.js', () => ({
+      createHubServer: async () => {
+        throw new Error('original failure');
       },
     }));
     try {
-      const { exitCode, stderr } = await runCli(['--bogus']);
+      const { exitCode, stderr } = await runCli(['start']);
       expect(exitCode).toBe(1);
-      expect(stderr).toContain('--bogus');
+      expect(stderr).toContain('original failure');
     } finally {
       vi.doUnmock('@/logger.js');
+      vi.doUnmock('@/hub/server.js');
     }
   });
 });

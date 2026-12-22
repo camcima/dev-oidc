@@ -1,9 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import * as jose from 'jose';
 import type { ActiveTenantState } from '@/hub/tenant-state.js';
 import type { Client, Profile } from '@/config/schema.js';
 import { assembleClaims, CLIENT_CREDENTIALS_GTY } from '@/oidc/claims.js';
+import type { RefreshRecord } from '@/oidc/codes.js';
 import { invalidParamDescription, readParams } from '@/oidc/params.js';
 
 export interface TokenDeps {
@@ -24,8 +25,15 @@ const TOKEN_PARAMS = [
 
 type TokenBody = Partial<Record<(typeof TOKEN_PARAMS)[number], string>>;
 
+/** RFC 7636 §4.1: 43 to 128 unreserved characters. */
+const CODE_VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
+
 function s256(input: string): string {
   return createHash('sha256').update(input).digest('base64url');
+}
+
+function splitScope(scope: string): string[] {
+  return scope.split(/\s+/).filter(Boolean);
 }
 
 interface ExtractedCreds {
@@ -131,7 +139,22 @@ function secretMatches(expected: string, offered: string[]): boolean {
 
 export function registerToken(app: FastifyInstance, deps: TokenDeps): void {
   const prefix = deps.pathPrefix ?? '';
-  app.post(`${prefix}/token`, async (request, reply) => {
+  // Fastify rejects a body it cannot parse before the handler runs, in its own
+  // error format; clients expect an OAuth error here too.
+  const errorHandler = (
+    error: FastifyError,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): void => {
+    void reply.header('cache-control', 'no-store').header('pragma', 'no-cache');
+    if ((error.statusCode ?? 500) < 500) {
+      void reply.code(400).send({ error: 'invalid_request', error_description: error.message });
+      return;
+    }
+    request.log.error({ err: error }, 'token request failed');
+    void reply.code(500).send({ error: 'server_error' });
+  };
+  app.post(`${prefix}/token`, { errorHandler }, async (request, reply) => {
     // RFC 6749 §5.1/§5.2: token responses, successful or not, must not be
     // stored by browsers or intermediaries.
     void reply.header('cache-control', 'no-store').header('pragma', 'no-cache');
@@ -216,7 +239,14 @@ async function handleCodeGrant(
     // challenge, whether or not the client was obliged to send one.
     if (record.codeChallenge !== undefined) {
       if (!verifier) return 'code_verifier is required for this authorization code';
+      if (!CODE_VERIFIER.test(verifier)) {
+        return 'code_verifier must be 43 to 128 characters from A-Z a-z 0-9 - . _ ~';
+      }
       if (s256(verifier) !== record.codeChallenge) return 'PKCE verifier mismatch';
+    } else if (verifier) {
+      // RFC 9700 §2.1.1: a verifier without a challenge means the challenge
+      // was lost or stripped on the way to /authorize.
+      return 'code_verifier was sent, but the authorization request had no code_challenge';
     }
     if (redirectUri !== record.redirectUri) return 'redirect_uri mismatch';
     return null;
@@ -242,10 +272,8 @@ async function handleCodeGrant(
   return issueTokenSet(
     tenant,
     profile,
-    record.clientId,
-    record.nonce,
-    record.scope,
-    record.authTime,
+    record,
+    { nonce: record.nonce, scope: record.scope },
     reply,
   );
 }
@@ -261,9 +289,20 @@ async function handleRefreshGrant(
     return reply.code(400).send({ error: 'invalid_request' });
   }
 
-  const result = tenant.codes.consumeRefreshIf(refreshToken, (record) =>
-    record.clientId === clientId ? null : 'client_id mismatch',
-  );
+  // RFC 6749 §6: a refresh may ask for less than was granted, never for more.
+  // Omitting scope (or sending it empty) keeps the granted scope.
+  const requested = splitScope(body.scope ?? '');
+  const result = tenant.codes.consumeRefreshIf(refreshToken, (record) => {
+    if (record.clientId !== clientId) return 'invalid_grant';
+    const granted = splitScope(record.scope);
+    return requested.every((s) => granted.includes(s)) ? null : 'invalid_scope';
+  });
+  if (result.status === 'rejected' && result.reason === 'invalid_scope') {
+    return reply.code(400).send({
+      error: 'invalid_scope',
+      error_description: 'scope exceeds what was originally granted',
+    });
+  }
   if (result.status !== 'consumed') {
     return reply.code(400).send({ error: 'invalid_grant' });
   }
@@ -279,7 +318,8 @@ async function handleRefreshGrant(
 
   // No nonce on purpose: OIDC Core §12.2 says an ID token from a refresh
   // SHOULD NOT carry one. Scanners that flag its absence are mistaken.
-  return issueTokenSet(tenant, profile, record.clientId, '', record.scope, record.authTime, reply);
+  const scope = requested.length > 0 ? requested.join(' ') : record.scope;
+  return issueTokenSet(tenant, profile, record, { nonce: '', scope }, reply);
 }
 
 /**
@@ -301,7 +341,7 @@ async function handleClientCredentialsGrant(
   }
 
   const scope = body.scope ?? '';
-  const scopeTokens = scope.split(/\s+/).filter(Boolean);
+  const scopeTokens = splitScope(scope);
   if (client.allowedScopes) {
     // openid is always allowed, as on /authorize and as the README promises.
     // It is harmless here: this grant never issues an ID token.
@@ -341,15 +381,20 @@ async function handleClientCredentialsGrant(
   });
 }
 
+/**
+ * Issues the tokens for one grant. `issue.scope` is what these tokens carry;
+ * the new refresh token keeps `grant.scope`, so a narrowed refresh does not
+ * shrink the grant for the next one.
+ */
 async function issueTokenSet(
   tenant: ActiveTenantState,
   profile: Profile,
-  clientId: string,
-  nonce: string,
-  scope: string,
-  authTime: number | undefined,
+  grant: RefreshRecord,
+  issue: { nonce: string; scope: string },
   reply: FastifyReply,
 ): Promise<unknown> {
+  const { clientId, authTime } = grant;
+  const { nonce, scope } = issue;
   const config = tenant.runtime.get();
   const client = config.clients.find((c) => c.clientId === clientId);
   if (!client) {
@@ -364,7 +409,7 @@ async function issueTokenSet(
     scope,
     destination: 'access_token',
   });
-  const accessToken = await new jose.SignJWT({ ...accessClaims, scope })
+  const accessToken = await new jose.SignJWT({ ...accessClaims, scope, client_id: clientId })
     .setProtectedHeader({
       alg: tenant.keyMaterial.alg,
       kid: tenant.keyMaterial.kid,
@@ -376,6 +421,22 @@ async function issueTokenSet(
     .setIssuedAt()
     .setExpirationTime(`${config.tokenTtlSeconds}s`)
     .sign(tenant.keyMaterial.privateKey);
+
+  const refreshToken = tenant.codes.issueRefresh({
+    clientId,
+    profileId: profile.id,
+    scope: grant.scope,
+    authTime: at,
+  });
+  const response = {
+    access_token: accessToken,
+    token_type: 'Bearer',
+    expires_in: config.tokenTtlSeconds,
+    refresh_token: refreshToken,
+    scope,
+  };
+  // Only a refresh can get here without openid, by narrowing the scope.
+  if (!splitScope(scope).includes('openid')) return reply.code(200).send(response);
 
   const atHash = createHash('sha256')
     .update(accessToken)
@@ -403,19 +464,5 @@ async function issueTokenSet(
     .setExpirationTime(`${config.tokenTtlSeconds}s`)
     .sign(tenant.keyMaterial.privateKey);
 
-  const refreshToken = tenant.codes.issueRefresh({
-    clientId,
-    profileId: profile.id,
-    scope,
-    authTime: at,
-  });
-
-  return reply.code(200).send({
-    access_token: accessToken,
-    token_type: 'Bearer',
-    expires_in: config.tokenTtlSeconds,
-    refresh_token: refreshToken,
-    id_token: idToken,
-    scope,
-  });
+  return reply.code(200).send({ ...response, id_token: idToken });
 }

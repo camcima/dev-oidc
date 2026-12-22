@@ -9,7 +9,12 @@ import {
 import { createLogger, type DevOidcLogger } from '@/logger.js';
 import { loadTlsMaterial, type TlsMaterial } from '@/server/tls-loader.js';
 import path from 'node:path';
-import { defaultCertCacheDir, defaultTlsHostnames, expandTildePath } from '@/shared/paths.js';
+import {
+  defaultCertCacheDir,
+  defaultTlsHostnames,
+  expandTildePath,
+  stripIpv6Brackets,
+} from '@/shared/paths.js';
 
 export interface LegacyStartOptions {
   configPath: string;
@@ -109,7 +114,7 @@ export async function startLegacy(options: LegacyStartOptions): Promise<LegacySt
     tls: tlsMaterial,
   });
   try {
-    await server.app.listen({ port: options.port, host: options.host });
+    await server.app.listen({ port: options.port, host: stripIpv6Brackets(options.host) });
   } catch (error) {
     // The config watcher is already running; leaving it (and the app) open
     // after a failed listen keeps the process alive with nothing to serve.

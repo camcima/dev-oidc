@@ -1,5 +1,5 @@
 import { PROFILE_DESCRIPTION_MAX_LENGTH, type Config, type Profile } from '@/config/schema.js';
-import { redactSecrets } from '@/admin/profiles-routes.js';
+import { profileRevision, redactSecrets } from '@/admin/profiles-routes.js';
 import { Html, html, renderToString } from '@/shared/html.js';
 
 const STYLES = `
@@ -84,6 +84,7 @@ function profileEditForm(profile: Profile, index: number, apiBase: string): Html
     class="edit"
     data-api="${apiBase}/${encodeURIComponent(profile.id)}"
     data-method="PUT"
+    data-revision="${profileRevision(profile)}"
     method="post"
   >
     <label for="${prefix}-id">ID</label>
@@ -238,9 +239,11 @@ export function renderAdminPage(input: RenderAdminPageInput): string {
         }
         body = JSON.stringify(data);
       }
+      const headers = body ? { 'content-type': 'application/json' } : {};
+      if (form.dataset.revision) headers['if-match'] = form.dataset.revision;
       const res = await fetch(url, {
         method,
-        headers: body ? { 'content-type': 'application/json' } : {},
+        headers,
         body,
       });
       if (res.ok) {
