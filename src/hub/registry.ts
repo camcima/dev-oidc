@@ -9,7 +9,7 @@ import { createPendingAuthStore, DEFAULT_PENDING_TTL_MS } from '@/oidc/pending.j
 import { createKeyMaterial } from '@/oidc/keys.js';
 import { buildJwks } from '@/oidc/jwks.js';
 import type { HubTenantEntry } from '@/hub/schema.js';
-import type { ActiveTenantState, TenantState } from '@/hub/tenant-state.js';
+import type { ActiveTenantState, ErrorTenantState, TenantState } from '@/hub/tenant-state.js';
 import { computeIssuer } from '@/hub/issuer.js';
 import { createLogger, type DevOidcLogger } from '@/logger.js';
 import { canonicalPath } from '@/shared/canonical-path.js';
@@ -80,30 +80,87 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
   };
   let closed = false;
 
+  // Without a watcher here, fixing the file did nothing until hub.json changed
+  // or the hub restarted. A reload that validates re-activates the tenant; one
+  // that does not updates the error the dashboard shows.
+  async function failed(entry: HubTenantEntry, cause: unknown): Promise<ErrorTenantState> {
+    const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+    const state: ErrorTenantState = {
+      slug: entry.slug,
+      configPath: entry.configPath,
+      status: 'error',
+      lastError: message(cause),
+      watcher: null,
+    };
+    try {
+      state.watcher = await watchConfig(entry.configPath, {
+        onReload: () => {
+          retry(state, entry).catch((err: unknown) =>
+            logger.warn({ slug: entry.slug, err }, 'tenant re-activation failed'),
+          );
+        },
+        onError: (err) => {
+          if (tenants.get(entry.slug) !== state) return;
+          state.lastError = message(err);
+          events.emit('statusChanged', { slug: entry.slug, status: 'error' });
+        },
+      });
+    } catch (err) {
+      logger.warn(
+        { slug: entry.slug, configPath: entry.configPath, err },
+        'failed to watch the config of a tenant in error; fix it and restart the hub',
+      );
+    }
+    return state;
+  }
+
+  function retry(state: ErrorTenantState, entry: HubTenantEntry): Promise<void> {
+    return withSlugLock(entry.slug, async () => {
+      // Removed or replaced while this reload was waiting its turn.
+      if (closed || tenants.get(entry.slug) !== state) return;
+      await mount(entry);
+    });
+  }
+
+  /** Activates an entry and swaps it in. Callers hold the slug's lock. */
+  async function mount(entry: HubTenantEntry): Promise<void> {
+    // Activate-then-swap: build the new state fully before touching the
+    // map, then swap atomically (a single synchronous .set), then close
+    // out the previous state. Requests in flight against the old state
+    // continue against their captured reference — its watcher and
+    // stores remain valid until deactivate() runs. New requests
+    // resolve to the new state from the swap onward.
+    const state = await activate(entry);
+    if (closed) {
+      // Shutdown began while this tenant was activating; never publish it.
+      await deactivate(state);
+      return;
+    }
+    const previous = tenants.get(entry.slug);
+    tenants.set(entry.slug, state);
+    if (previous) {
+      await deactivate(previous);
+    }
+    // `added` means "this slug is new". Re-activating an existing slug is
+    // a replacement, which consumers should not read as a fresh mount.
+    if (!previous) events.emit('added', { slug: entry.slug });
+    events.emit('statusChanged', { slug: entry.slug, status: state.status });
+  }
+
   async function activate(entry: HubTenantEntry): Promise<TenantState> {
     const configDir = path.dirname(entry.configPath);
     let config;
     try {
       config = await loadConfig(entry.configPath);
     } catch (err) {
-      return {
-        slug: entry.slug,
-        configPath: entry.configPath,
-        status: 'error',
-        lastError: err instanceof Error ? err.message : String(err),
-      };
+      return failed(entry, err);
     }
 
     let keyMaterial;
     try {
       keyMaterial = await createKeyMaterial(config.signingKey, { configDir });
     } catch (err) {
-      return {
-        slug: entry.slug,
-        configPath: entry.configPath,
-        status: 'error',
-        lastError: err instanceof Error ? err.message : String(err),
-      };
+      return failed(entry, err);
     }
 
     const runtime = createRuntimeConfig(config);
@@ -168,9 +225,7 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
   }
 
   async function deactivate(state: TenantState): Promise<void> {
-    if (state.status === 'active' && state.watcher) {
-      await state.watcher.close();
-    }
+    await state.watcher?.close();
   }
 
   const registry: TenantRegistry = {
@@ -179,29 +234,7 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
     events,
     async add(entry) {
       if (!entry.enabled) return;
-      return withSlugLock(entry.slug, async () => {
-        // Activate-then-swap: build the new state fully before touching the
-        // map, then swap atomically (a single synchronous .set), then close
-        // out the previous state. Requests in flight against the old state
-        // continue against their captured reference — its watcher and
-        // stores remain valid until deactivate() runs. New requests
-        // resolve to the new state from the swap onward.
-        const state = await activate(entry);
-        if (closed) {
-          // Shutdown began while this tenant was activating; never publish it.
-          await deactivate(state);
-          return;
-        }
-        const previous = tenants.get(entry.slug);
-        tenants.set(entry.slug, state);
-        if (previous) {
-          await deactivate(previous);
-        }
-        // `added` means "this slug is new". Re-activating an existing slug is
-        // a replacement, which consumers should not read as a fresh mount.
-        if (!previous) events.emit('added', { slug: entry.slug });
-        events.emit('statusChanged', { slug: entry.slug, status: state.status });
-      });
+      return withSlugLock(entry.slug, () => mount(entry));
     },
     async remove(slug) {
       return withSlugLock(slug, async () => {
@@ -240,10 +273,9 @@ export function createTenantRegistry(options: CreateTenantRegistryOptions): Tena
       }
     }
 
-    // Add or refresh remaining entries. We retry tenants currently in the
-    // 'error' state on every reconcile so that fixing the project config
-    // and re-saving hub.json (or any other reconcile trigger) brings the
-    // tenant back without forcing the user to unregister + register.
+    // Add or refresh remaining entries. Tenants in the 'error' state are also
+    // retried here, besides on edits to their own config: the cause may lie
+    // elsewhere, such as a signing-key file.
     // Paths are compared by file identity, as the hub schema does: a respelled
     // path to the same file (a `..` segment, a symlinked directory) is not a
     // change, and re-activating would mint a new generated key and drop

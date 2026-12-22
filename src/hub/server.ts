@@ -103,6 +103,13 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
     );
   }
   const tlsEnabled = hubConfig.server.tls !== undefined;
+  if (tlsEnabled && configPublicUrl !== undefined && /^http:/i.test(configPublicUrl)) {
+    logger.warn(
+      { publicUrl: configPublicUrl },
+      'server.publicUrl is http, but TLS is enabled; the advertised issuers will not match the ' +
+        'HTTPS listener unless a proxy in front of dev-oidc serves plain HTTP',
+    );
+  }
   const publicUrl =
     configPublicUrl ??
     deriveDefaultPublicUrl({
@@ -183,6 +190,13 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
             .map((t) => t.runtime.get()),
           publicUrl,
         ),
+    });
+
+    // Tied to the app, so closing it directly does not leave the watchers
+    // keeping the process alive.
+    app.addHook('onClose', async () => {
+      await watcher?.close();
+      await registry.closeAll();
     });
 
     const getTenant = (req: FastifyRequest): ActiveTenantState => {
@@ -324,8 +338,6 @@ export async function createHubServer(options: CreateHubServerOptions): Promise<
       hubConfig,
       publicUrl,
       close: async () => {
-        await watcher?.close();
-        await registry.closeAll();
         await app.close();
       },
     };

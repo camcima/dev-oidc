@@ -48,6 +48,8 @@ const AUTHORIZE_PARAMS = [
   'response_mode',
   'code_challenge',
   'code_challenge_method',
+  'request',
+  'request_uri',
 ] as const;
 
 /**
@@ -179,6 +181,15 @@ export function registerAuthorize(app: FastifyInstance, deps: AuthorizeDeps): vo
           `${name} must be at most ${MAX_STORED_PARAM_LENGTH} characters`,
         );
       }
+    }
+
+    // OIDC Core §6: a provider without request objects must say so. Ignoring
+    // them would drop the parameters they carry without a word.
+    if (query.request !== undefined) {
+      return fail('request_not_supported', 'the request parameter is not supported');
+    }
+    if (query.request_uri !== undefined) {
+      return fail('request_uri_not_supported', 'the request_uri parameter is not supported');
     }
 
     if (!query.response_type) {

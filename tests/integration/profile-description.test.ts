@@ -221,6 +221,7 @@ describe('integration: profile description', () => {
           scope: 'openid profile email',
           iss: 'http://localhost:8095/plain',
           aud: 'my-api',
+          client_id: 'my-app',
         });
       }
     } finally {

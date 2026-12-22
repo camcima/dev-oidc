@@ -1,9 +1,11 @@
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { detectJsonFormat, writeConfigFile } from '@/config/writer.js';
+import { writeTargetPath } from '@/shared/canonical-path.js';
 import { HubConfigSchema, type HubConfig } from '@/hub/schema.js';
 
 export function defaultHubConfigPath(): string {
@@ -67,17 +69,14 @@ export async function loadHubConfig(
 }
 
 export async function saveHubConfig(filePath: string, config: HubConfig): Promise<void> {
-  await mkdir(path.dirname(filePath), { recursive: true });
-  // Unique suffix so concurrent writers never share a temp file — the
-  // bootstrap save in loadHubConfig runs outside the lockfile.
-  const tmp = `${filePath}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    await writeFile(tmp, JSON.stringify(config, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
-    await rename(tmp, filePath);
-  } catch (error) {
-    await unlink(tmp).catch(() => undefined);
-    throw error;
-  }
+  const target = await writeTargetPath(filePath);
+  await mkdir(path.dirname(target), { recursive: true });
+  const existing = await readFile(target, 'utf8').catch(() => undefined);
+  await writeConfigFile(
+    target,
+    config,
+    existing === undefined ? undefined : detectJsonFormat(existing),
+  );
 }
 
 const LOCK_TIMEOUT_MS = 5_000;
@@ -106,8 +105,10 @@ export async function mutateHubConfig(
   fn: (current: HubConfig) => HubConfig | Promise<HubConfig>,
   options: MutateHubConfigOptions = {},
 ): Promise<HubConfig> {
-  await mkdir(path.dirname(filePath), { recursive: true });
-  const lockPath = `${filePath}.lock`;
+  // Locked next to the real file, so a symlink and its target share one lock.
+  const target = await writeTargetPath(filePath);
+  await mkdir(path.dirname(target), { recursive: true });
+  const lockPath = `${target}.lock`;
   const deadline = Date.now() + (options.lockTimeoutMs ?? LOCK_TIMEOUT_MS);
 
   while (true) {

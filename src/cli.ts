@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
+import packageJson from '../package.json' with { type: 'json' };
 import { startLegacy, type LegacyStartOptions } from '@/cli/legacy.js';
 import { runList, runRegister, runUnregister } from '@/cli/hub-commands.js';
 import { defaultHubConfigPath } from '@/hub/loader.js';
 import { createLogger } from '@/logger.js';
 import { TlsConfigurationError } from '@/server/tls-loader.js';
-import { isValidListenHost, isValidTlsHostname } from '@/shared/paths.js';
+import { isValidListenHost, isValidTlsHostname, stripIpv6Brackets } from '@/shared/paths.js';
 import { httpUrl } from '@/shared/url-schema.js';
 
 const HELP = [
@@ -37,11 +38,18 @@ const HELP = [
   '      --hub-config <path>  Hub config path (default ~/.config/dev-oidc/hub.json).',
   '',
   '  -h, --help               Show this help.',
+  '      --version            Show the version.',
   '',
 ].join('\n');
 
-async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({
+/** Reports a mistake on the command line in one line and exits. */
+function usageError(message: string): never {
+  process.stderr.write(`dev-oidc: ${message}\n`);
+  process.exit(2);
+}
+
+function parseCliArgs() {
+  return parseArgs({
     args: process.argv.slice(2),
     allowPositionals: true,
     options: {
@@ -57,8 +65,40 @@ async function main(): Promise<void> {
       'tls-cert': { type: 'string' },
       'tls-key': { type: 'string' },
       'tls-hostname': { type: 'string', multiple: true },
+      version: { type: 'boolean' },
     },
   });
+}
+
+// How many arguments each subcommand takes, itself included.
+const MAX_POSITIONALS: Record<string, number> = { start: 1, register: 2, unregister: 2, list: 1 };
+
+// These configure single-tenant mode; the hub reads its settings from hub.json.
+const LEGACY_ONLY_FLAGS = [
+  'port',
+  'host',
+  'public-url',
+  'tls',
+  'tls-cert',
+  'tls-key',
+  'tls-hostname',
+] as const;
+
+async function main(): Promise<void> {
+  let parsed: ReturnType<typeof parseCliArgs>;
+  try {
+    parsed = parseCliArgs();
+  } catch (err) {
+    // Node appends advice on escaping after the first sentence.
+    const message = err instanceof Error ? err.message : String(err);
+    usageError(`${message.split('. ')[0]}; see dev-oidc --help`);
+  }
+  const { values, positionals } = parsed;
+
+  if (values.version) {
+    process.stdout.write(`${packageJson.version}\n`);
+    process.exit(0);
+  }
 
   if (values.help) {
     process.stdout.write(HELP);
@@ -67,9 +107,15 @@ async function main(): Promise<void> {
 
   const subcommand = positionals[0];
 
+  const extra = positionals[MAX_POSITIONALS[subcommand ?? ''] ?? positionals.length];
+  if (extra !== undefined) {
+    const hint = subcommand === 'start' ? `; did you mean --config ${extra}?` : '';
+    usageError(`unexpected argument "${extra}"${hint}`);
+  }
+
   switch (subcommand) {
     case 'start':
-      await runStart(values, positionals);
+      await runStart(values);
       break;
     case 'register': {
       const target = positionals[1];
@@ -120,7 +166,6 @@ async function main(): Promise<void> {
 
 async function runStart(
   values: Record<string, string | boolean | string[] | undefined>,
-  _positionals: string[],
 ): Promise<void> {
   const logger = createLogger();
   // Test for presence, not truthiness: an empty `--config ''` used to fall
@@ -131,7 +176,8 @@ async function runStart(
       process.exit(2);
     }
     const portRaw = typeof values.port === 'string' ? values.port : '8095';
-    const port = Number.parseInt(portRaw, 10);
+    // Digits only: parseInt alone read `8095abc` as 8095.
+    const port = /^\d+$/.test(portRaw) ? Number.parseInt(portRaw, 10) : Number.NaN;
     const host = typeof values.host === 'string' ? values.host : '127.0.0.1';
     // --public-url has the highest priority. Fall back to DEV_OIDC_PUBLIC_URL
     // so the published Docker image (which sets that env var to a sane
@@ -220,12 +266,18 @@ async function runStart(
   }
 
   // Hub mode
+  const ignored = LEGACY_ONLY_FLAGS.find((name) => values[name] !== undefined);
+  if (ignored !== undefined) {
+    usageError(
+      `--${ignored} needs --config <path>; without it the hub starts, which reads its settings from hub.json`,
+    );
+  }
   const { createHubServer } = await import('@/hub/server.js');
   const hubConfigPath =
     typeof values['hub-config'] === 'string' ? values['hub-config'] : defaultHubConfigPath();
   const server = await createHubServer({ hubConfigPath, logger });
   const { host, port } = server.hubConfig.server;
-  await server.app.listen({ port, host });
+  await server.app.listen({ port, host: stripIpv6Brackets(host) });
   logger.info(
     {
       // The server's own resolved value: TLS-aware and IPv6-bracketed.

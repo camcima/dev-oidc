@@ -13,7 +13,11 @@ export function isLoopbackOrigin(origin: string): boolean {
   } catch {
     return false;
   }
-  const host = url.hostname;
+  return isLoopbackHostname(url.hostname);
+}
+
+/** `localhost`, any name under `.localhost`, 127.0.0.0/8 and `::1`. */
+export function isLoopbackHostname(host: string): boolean {
   if (host === 'localhost' || host.endsWith('.localhost')) return true;
   // URL normalises IPv6 hostnames to bracketed form.
   if (host === '[::1]' || host === '::1') return true;
