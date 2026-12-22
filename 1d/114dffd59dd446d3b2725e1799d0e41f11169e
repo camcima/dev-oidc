@@ -1,0 +1,37 @@
+SECURITY.md
+  s_72b1d3d862207d::t_43304e8db2d763 9
+tests/admin/guard-proxy.test.ts
+  s_72b1d3d862207d::t_49c8f30d32af36 95-110
+  s_72b1d3d862207d::t_0b499b5602b0df 111,120
+  s_72b1d3d862207d::t_f862938e4a1cb5 119
+README.md
+  s_72b1d3d862207d::t_8826e6ca5b7c10 492
+  s_72b1d3d862207d::t_c6f5c99fe87eba 494
+src/admin/guard.ts
+  s_72b1d3d862207d::t_9576765dfbe249 180
+  s_72b1d3d862207d::t_1d7bf7515a6cf0 197
+  s_72b1d3d862207d::t_ec5998ab060b4d 215
+  s_72b1d3d862207d::t_0b7a96bd275faf 233-234
+  s_72b1d3d862207d::t_75558f5add3ba4 120-121
+  s_72b1d3d862207d::t_29ac12c1f9cdd3 149-150,152-155,157-160
+  s_72b1d3d862207d::t_bf987b0d78a6ea 219
+src/server/base.ts
+  s_72b1d3d862207d::t_65c832fbdde31f 147
+  s_72b1d3d862207d::t_7f7aefbadb8eb6 154,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d114dffd59dd446d3b2725e1799d0e41f11169e",
+  "prompts": {},
+  "sessions": {
+    "s_72b1d3d862207d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1170a578-16ac-4881-9b75-9ab075e7a8d3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}
