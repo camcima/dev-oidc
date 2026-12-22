@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0](https://github.com/camcima/dev-oidc/compare/v0.11.0...v0.12.0) (2026-12-22)
+
+### ⚠ BREAKING CHANGES
+
+* admin access, CLI arguments and token requests are stricter.
+  - Admin routes refuse requests with forwarding headers, and a non-local
+    publicUrl host must be listed in DEV_OIDC_ADMIN_ALLOWED_HOSTS.
+    DEV_OIDC_ADMIN_ALLOW_REMOTE=1 turns both checks off.
+  - Extra arguments, and single-tenant flags such as --port without --config,
+    are now errors (exit 2).
+  - code_verifier must be 43 to 128 characters, and one sent without a
+    code_challenge is refused.
+  - A refresh asking for more scope than was granted gets invalid_scope;
+    request and request_uri are refused.
+  - User access tokens carry client_id.
+
+### Bug Fixes
+
+* harden admin access, token checks and hub recovery ([#86](https://github.com/camcima/dev-oidc/issues/86)) ([b805d0d](https://github.com/camcima/dev-oidc/commit/b805d0d8046c47b03b4735a68eaff3fc676857f7))
+
+### Documentation
+
+* bring the setup skill and version pins up to 0.11 ([#75](https://github.com/camcima/dev-oidc/issues/75)) ([4b082f6](https://github.com/camcima/dev-oidc/commit/4b082f6ea911f0b4cf81acc2e61f28b3fd744b1a))
+
 ## [0.11.0](https://github.com/camcima/dev-oidc/compare/v0.10.0...v0.11.0) (2026-12-04)
 
 ### Bug Fixes
